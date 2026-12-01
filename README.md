@@ -14,12 +14,12 @@
 
 **You do not need to compile code to use Tinytosh.** This repository hosts a **Web Installer** and a complete **Interactive Setup Guide**. You can flash your device directly from your browser in under 2 minutes.
 
-[👉 **Launch Setup Guide & Web Flasher**](https://vladimirgitsarev.github.io/Tinytosh/)  
+[👉 **Launch Setup Guide & Web Flasher**](https://enochliu0318.github.io/Tinytosh/)  
 *(Click above to view the assembly guide, wiring diagrams, and configure your device)*
 
 **🕹️ Not ready to build one yet?** Try Tinytosh right in your browser first — no wiring, no printing, no assembly required. [Open the live Wokwi simulator](https://wokwi.com/projects/452257384760576001) and click ▶️ Play.
 
-> ⚠️ **The simulator is a preview, not firmware for your device.** Everything it shows is mock data: there's no Wi-Fi, no location detection, no live APIs, no settings panel, and no PC connection. Don't flash the simulator build onto a real Tinytosh — use the [Web Installer](https://vladimirgitsarev.github.io/Tinytosh/) or build `TinytoshESP32/` to get the complete firmware.
+> ⚠️ **The simulator is a preview, not firmware for your device.** Everything it shows is mock data: there's no Wi-Fi, no location detection, no live APIs, no settings panel, and no PC connection. Don't flash the simulator build onto a real Tinytosh — use the [Web Installer](https://enochliu0318.github.io/Tinytosh/) or build `TinytoshESP32/` to get the complete firmware.
 
 ---
 
@@ -85,7 +85,7 @@ The firmware is designed to be **non-blocking** and **modular**.
 
 This is the fastest way to get started. You do not need to install VS Code, Arduino, or any drivers.
 1.  Connect your ESP32-C3 to your computer via USB.
-2.  Open the **[Tinytosh Web Installer](https://vladimirgitsarev.github.io/Tinytosh/)** in a Chromium-based browser (Chrome, Edge, Opera, Brave).
+2.  Open the **[Tinytosh Web Installer](https://enochliu0318.github.io/Tinytosh/)** in a Chromium-based browser (Chrome, Edge, Opera, Brave).
 3.  Click **"Connect"** and select your device from the list.
 4.  Click **"Connect & Update Tinytosh"** to flash the latest firmware automatically. The installer updates firmware without erasing saved Wi-Fi or device settings.
 
@@ -174,7 +174,7 @@ The [`TinytoshSimulator`](TinytoshSimulator/) folder is a simplified [Wokwi](htt
 
 [**🕹️ Try it on Wokwi**](https://wokwi.com/projects/452257384760576001) or run it locally — see [`TinytoshSimulator/README.md`](TinytoshSimulator/README.md) for setup.
 
-> ⚠️ **The simulator is a preview, not firmware for your device.** Everything it shows is mock data: there's no Wi-Fi, no location detection, no live APIs, no settings panel, and no PC connection. Don't flash the simulator build onto a real Tinytosh — use the [Web Installer](https://vladimirgitsarev.github.io/Tinytosh/) or build `TinytoshESP32/` to get the complete firmware.
+> ⚠️ **The simulator is a preview, not firmware for your device.** Everything it shows is mock data: there's no Wi-Fi, no location detection, no live APIs, no settings panel, and no PC connection. Don't flash the simulator build onto a real Tinytosh — use the [Web Installer](https://enochliu0318.github.io/Tinytosh/) or build `TinytoshESP32/` to get the complete firmware.
 
 ---
 
