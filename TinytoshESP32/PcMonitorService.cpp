@@ -22,7 +22,7 @@ void PcMonitorService::reconnectUsb() {
     USB_SERIAL_JTAG.conf0.pad_pull_override = 0;
 }
 
-bool PcMonitorService::handleSerial(AppState &state) {
+bool PcMonitorService::handleSerial(AppState &state, bool allowConfigChanges) {
     bool configUpdated = false;
 
     while (Serial.available()) {
@@ -36,8 +36,12 @@ bool PcMonitorService::handleSerial(AppState &state) {
                 Serial.println(json);
             } 
             else if (incoming.startsWith("SAVE_CFG:")) {
-                if (JsonSerializer::parseConfig(incoming.substring(9).c_str(), state)) {
+                if (!allowConfigChanges) {
+                    Serial.println("ERROR: Data refresh in progress; config was not applied.");
+                } else if (JsonSerializer::parseConfig(incoming.substring(9).c_str(), state)) {
                     configUpdated = true;
+                } else {
+                    Serial.println("ERROR: Invalid config payload.");
                 }
             } 
             else if (incoming.startsWith("{")) {

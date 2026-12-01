@@ -252,9 +252,14 @@
                 <div class="step">
                     <h3 class="step-subtitle">Web Installer</h3>
                     <p>The easiest way to get started. Connect your <strong>ESP32-C3</strong> to your computer via USB and click the button below. Note: Requires a Chromium-based browser (Chrome, Edge, Opera).</p>
+
+                    <div class="flash-update-note" role="note">
+                        <strong>Updating an existing Tinytosh preserves your Wi-Fi and settings.</strong>
+                        <p>The installer writes only the bootloader, partition table, OTA metadata, and application firmware. Keep the USB cable connected until flashing completes.</p>
+                    </div>
                     
                     <esp-web-install-button manifest="manifest.json">
-                        <button slot="activate" class="btn">Connect & Flash Device</button>
+                        <button slot="activate" class="btn" aria-label="Connect to an ESP32-C3 and install Tinytosh firmware">Connect & Update Tinytosh</button>
                     </esp-web-install-button>
 
                     <hr class="step-divider">

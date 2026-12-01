@@ -26,6 +26,7 @@ private:
     static const int HTTP_REDIRECT = 302;
     static const int HTTP_BAD_REQUEST = 400;
     static const int HTTP_FORBIDDEN = 403;
+    static const int HTTP_CONFLICT = 409;
     static constexpr const char* LOCAL_DOMAIN_NAME = "tinytosh";
 
     WebServer server;

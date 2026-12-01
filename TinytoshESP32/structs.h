@@ -5,6 +5,7 @@
 
 const int MAX_MULTI_ENTRIES = 5;
 const int MAX_RADAR_AIRCRAFT = 6;
+const int MAX_FLIGHT_RADIUS_NM = 250;
 
 struct FetchTrackers {
   unsigned long lastDataUpdate = 0;
@@ -218,6 +219,8 @@ struct WeatherData {
   float pressure = NAN;
   float visibility = NAN;
   String update_time = "N/A";
+  String source = "";
+  String error = "";
 };
 
 struct AirQualityData {
@@ -257,6 +260,8 @@ struct IssData {
   float altitude = NAN;
   float velocity = NAN;
   bool is_daylight = true;
+  bool has_visibility = true;
+  bool position_only_fallback = false;
   String country_code = "";
   String units = "kilometers";
   long timestamp = 0;
@@ -589,6 +594,7 @@ inline constexpr CurrencyOption allCurrencies[] = {
 };
 
 struct AppState {
+  volatile bool data_sync_in_progress = false;
   Config config;
   CalendarData calendar;
   WeatherData weather;

@@ -6,4 +6,5 @@ src-tauri/target/
 TinytoshESP32/build/
 TinytoshSimulator/.pio/
 *.bin
-!Tinytosh.bin
+!firmware/
+!firmware/*.bin

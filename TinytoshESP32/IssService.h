@@ -35,6 +35,8 @@ public:
 private:
   static constexpr const char* ISS_API_URL = "https://api.wheretheiss.at/v1/satellites/25544";
   static constexpr const char* COORDINATES_API_URL = "https://api.wheretheiss.at/v1/coordinates/";
+  static constexpr const char* ISS_FALLBACK_API_URL = "http://api.open-notify.org/iss-now.json";
+  static constexpr int TLS_HANDSHAKE_TIMEOUT_SEC = 5;
 
   static constexpr float ORBIT_INCLINATION_DEG = 51.64f;
   static constexpr float ORBIT_PERIOD_MIN = 92.68f;
@@ -46,6 +48,7 @@ private:
   static const int DIRECTION_FETCH_ATTEMPTS = 3;
 
   static bool fetchPosition(const String& units, IssData& sample);
+  static bool fetchOpenNotifyPosition(const String& units, IssData& sample);
   static String getOceanName(float lat, float lon);
 };
 

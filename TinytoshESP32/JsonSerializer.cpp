@@ -164,12 +164,15 @@ String JsonSerializer::buildAppStateJson(const AppState& state) {
     JsonObject general = status.createNestedObject("general");
     general["time"] = TimeService::getCurrentTimeShort(state.config.time_format);
     general["date"] = TimeService::getFullDate();
+    general["syncing"] = state.data_sync_in_progress;
 
     JsonObject calendar = status.createNestedObject("calendar");
     calendar["count"] = state.calendar.count;
 
     JsonObject weather = status.createNestedObject("weather");
     weather["update_time"] = state.weather.update_time;
+    weather["source"] = state.weather.source;
+    weather["error"] = state.weather.error;
     if (!isnan(state.weather.temp)) {
         weather["temp"] = String(state.weather.temp, 1);
         weather["apparent_temperature"] = String(state.weather.apparent_temperature, 1);
@@ -222,10 +225,10 @@ String JsonSerializer::buildAppStateJson(const AppState& state) {
         iss["over"] = IssService::getLocationName(state.iss);
         iss["lat"] = String(issLat, 2);
         iss["lon"] = String(issLon, 2);
-        iss["altitude"] = String((int)round(state.iss.altitude)) + (isMiles ? " mi" : " km");
-        iss["velocity"] = String((int)round(state.iss.velocity)) + (isMiles ? " mph" : " km/h");
+        iss["altitude"] = isnan(state.iss.altitude) ? "--" : String((int)round(state.iss.altitude)) + (isMiles ? " mi" : " km");
+        iss["velocity"] = isnan(state.iss.velocity) ? "--" : String((int)round(state.iss.velocity)) + (isMiles ? " mph" : " km/h");
         iss["distance"] = String((int)round(IssService::distanceFrom(state.iss, state.config.latitude, state.config.longitude))) + (isMiles ? " mi" : " km");
-        iss["visibility"] = state.iss.is_daylight ? "daylight" : "eclipsed";
+        iss["visibility"] = !state.iss.has_visibility ? "unknown" : (state.iss.is_daylight ? "daylight" : "eclipsed");
     }
 
     bool flightValid = (state.config.flight_mode == "closest") ? (state.flight.closest.callsign.length() > 0) : (state.flight.aircraft_count > 0);
@@ -474,7 +477,12 @@ bool JsonSerializer::parseConfig(const char* jsonString, AppState& state) {
     if (doc.containsKey("flight")) {
         JsonObject g = doc["flight"];
         if (g.containsKey("mode")) config.flight_mode = g["mode"].as<String>();
-        if (g.containsKey("radius_nm")) config.flight_radius_nm = g["radius_nm"];
+        if (g.containsKey("radius_nm")) {
+            int radius = g["radius_nm"].as<int>();
+            if (radius < 1) radius = 1;
+            if (radius > MAX_FLIGHT_RADIUS_NM) radius = MAX_FLIGHT_RADIUS_NM;
+            config.flight_radius_nm = radius;
+        }
         if (g.containsKey("units")) config.flight_units = g["units"].as<String>();
         if (g.containsKey("primary_info")) config.flight_primary_info = g["primary_info"].as<String>();
         if (g.containsKey("secondary_info")) config.flight_secondary_info = g["secondary_info"].as<String>();

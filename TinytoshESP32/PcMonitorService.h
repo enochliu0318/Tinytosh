@@ -8,7 +8,7 @@
 class PcMonitorService {
 public:
     void begin();
-    bool handleSerial(AppState &state);
+    bool handleSerial(AppState &state, bool allowConfigChanges = true);
     static void reconnectUsb();
 
 private:

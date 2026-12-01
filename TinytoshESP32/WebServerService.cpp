@@ -10,6 +10,18 @@
 #include "WeatherService.h"
 #include "zones.h"
 
+namespace {
+uint32_t configRevision(const Config& config) {
+  const String serialized = JsonSerializer::buildConfigJson(config);
+  uint32_t hash = 2166136261UL;
+  for (size_t i = 0; i < serialized.length(); ++i) {
+    hash ^= static_cast<uint8_t>(serialized[i]);
+    hash *= 16777619UL;
+  }
+  return hash;
+}
+}
+
 WebServerService::WebServerService(int port, ConfigSaveCallback callback) : 
   server(port), saveCallback(callback) {}
 
@@ -69,6 +81,9 @@ void WebServerService::handleRoot() {
   bool issValid = IssService::isValid(state->iss);
   bool popValid = (population.world_pop_base != -1 || population.country_pop_base != -1);
   bool pcValid = pc.cpu_percent > 0.1;
+  String weatherNoDataMessage = weather.error.length() > 0
+      ? "Weather unavailable: " + weather.error
+      : "Weather data will be available after sync";
 
   add("<html><head><title>Tinytosh | Web Panel</title>");
   add("<meta name='viewport' content='width=device-width, initial-scale=1'><meta charset='UTF-8'>");
@@ -154,6 +169,7 @@ void WebServerService::handleRoot() {
   add("</div></div>");
 
   add("<form method='get' action='/save'>");
+  add("<input type='hidden' id='configRevision' value='" + String(configRevision(config)) + "'>");
   
   add("<div class='panel'><h3 class='panel-title'>Hardware Setup</h3>");
   add("<div class='dashboard-grid mt-0'>");
@@ -367,9 +383,9 @@ void WebServerService::handleRoot() {
               add("<div id='weatherContent' class='collapsible'>");
               
               if (!weatherValid) {
-                  add("<div id='weather-no-data' class='no-data-tile'>☁️ Weather data will be available after sync</div><div id='weather-grid' class='hidden'>");
+                  add("<div id='weather-no-data' class='no-data-tile'>☁️ " + weatherNoDataMessage + "</div><div id='weather-grid' class='hidden'>");
               } else {
-                  add("<div id='weather-no-data' class='no-data-tile hidden'>☁️ Weather data will be available after sync</div><div id='weather-grid'>");
+                  add("<div id='weather-no-data' class='no-data-tile hidden'>☁️ " + weatherNoDataMessage + "</div><div id='weather-grid'>");
               }
               
               add("<div class='dashboard-grid'>");
@@ -598,7 +614,8 @@ void WebServerService::handleRoot() {
               add("<label class='radio-label'><input type='radio' name='flight_mode' id='flightModeClosest' value='closest' " + String(config.flight_mode == "closest" ? "checked" : "") + "> Closest Aircraft</label>");
               add("<label class='radio-label'><input type='radio' name='flight_mode' id='flightModeRadar' value='radar' " + String(config.flight_mode == "radar" ? "checked" : "") + "> Radar (multiple aircraft)</label></div>");
 
-              add("<label>Search Radius (nm):</label><input type='number' min='1' name='flight_radius_nm' value='" + String(config.flight_radius_nm) + "'>");
+              add("<label>Search Radius (nm, max 250):</label><input type='number' min='1' max='" + String(MAX_FLIGHT_RADIUS_NM) + "' step='1' name='flight_radius_nm' value='" + String(config.flight_radius_nm) + "' required>");
+              add("<div class='help-text'>The free ADSB.lol feed supports search radii up to 250 nautical miles.</div>");
 
               add("<label>Display Units:</label><div class='radio-group'>");
               add("<label class='radio-label'><input type='radio' name='flight_units' value='aviation' " + String(config.flight_units == "aviation" ? "checked" : "") + "> Aviation (kt / ft)</label>");
@@ -1103,18 +1120,19 @@ void WebServerService::handleRoot() {
   
   add("  const grouped = {};");
   add("  Object.keys(jsonObj).forEach(k => { const m = CONFIG_FIELD_MAP[k]; if (m) { if (!grouped[m[0]]) grouped[m[0]] = {}; grouped[m[0]][m[1]] = jsonObj[k]; } });");
+  add("  grouped._revision = Number(document.getElementById('configRevision').value);");
 
   add("  fetch('/save', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(grouped) })");
-  add("    .then(r => {");
+  add("    .then(async r => {");
   add("      if (r.ok) {");
   add("        btn.innerText = '✅ Saved Successfully!';");
   add("        btn.style.backgroundColor = 'var(--text-main)';");
   add("        formDirty = false;");
   add("        setTimeout(updateData, 1000);");
-  add("      } else { throw new Error('Backend Error'); }");
+  add("      } else { throw new Error(await r.text() || 'Backend Error'); }");
   add("    })");
   add("    .catch(e => {");
-  add("      btn.innerText = '❌ Failed to Save';");
+  add("      btn.innerText = '❌ ' + e.message;");
   add("      btn.style.backgroundColor = 'var(--text-main)';");
   add("    })");
   add("    .finally(() => {");
@@ -1141,6 +1159,7 @@ void WebServerService::handleRoot() {
 
   add("  if (d.config !== undefined && !formDirty) {");
   add("    const c = d.config;");
+  add("    const revision = document.getElementById('configRevision'); if (revision && d.config_revision !== undefined) revision.value = d.config_revision;");
   add("    setVal('theme_bg', c.theme.bg || '#000000'); setVal('theme_card', c.theme.card || '#111111'); setVal('theme_accent', c.theme.accent || '#ffffff'); setVal('theme_text', c.theme.text || '#ffffff'); applyLiveTheme();");
   add("    setVal('sda_pin', c.hardware.sda_pin);");
   add("    setVal('scl_pin', c.hardware.scl_pin);");
@@ -1282,8 +1301,11 @@ void WebServerService::handleRoot() {
   add("    hide('weather-no-data', true); hide('weather-grid', false);");
   add("    const weatherUnitMap = { feels: ' °'+tempUnit, humidity: '%', wind: ' km/h', precipitation: '%', pressure: ' hPa', visibility: ' km' };");
   add("    Object.keys(weatherFieldMap).forEach(k => { const raw = st.weather[weatherFieldMap[k]]; if (raw !== undefined && raw !== 'nan') set('value-'+k, raw + weatherUnitMap[k]); });");
-  add("    set('weather-upd', 'Last Update: ' + st.weather.update_time);");
-  add("  } else { hide('weather-no-data', false); hide('weather-grid', true); }");
+  add("    set('weather-upd', 'Last Update: ' + st.weather.update_time + (st.weather.source ? ' · ' + st.weather.source : '') + (st.weather.error ? ' · stale data: ' + st.weather.error : ''));");
+  add("  } else {");
+  add("    set('weather-no-data', '☁️ ' + (st.weather && st.weather.error ? 'Weather unavailable: ' + st.weather.error : 'Weather data will be available after sync'));");
+  add("    hide('weather-no-data', false); hide('weather-grid', true);");
+  add("  }");
 
   add("  const aqiUnitMap = { pm25: ' <small>µg</small>', pm10: ' <small>µg</small>', no2: ' <small>µg</small>', co: ' <small>µg</small>', co2: ' <small>ppm</small>', so2: ' <small>µg</small>', o3: ' <small>µg</small>', dust: ' <small>µg</small>', uv: '', ch4: ' <small>ppb</small>' };");
   add("  if (st.aqi && st.aqi.index !== undefined && st.aqi.index !== 'nan') {");
@@ -1397,12 +1419,39 @@ void WebServerService::handleRoot() {
 }
 
 void WebServerService::handleSave() {
+  if (state->data_sync_in_progress) {
+    server.send(HTTP_CONFLICT, "text/plain", "A data refresh is in progress. Wait for it to finish before saving again.");
+    return;
+  }
+
   if (!server.hasArg("plain")) {
     server.send(HTTP_BAD_REQUEST, "text/plain", "Body not received");
     return;
   }
   
   String body = server.arg("plain");
+
+  DynamicJsonDocument requestDoc(5120);
+  DeserializationError error = deserializeJson(requestDoc, body);
+  if (error) {
+    server.send(HTTP_BAD_REQUEST, "text/plain", "Invalid JSON");
+    return;
+  }
+
+  JsonVariantConst submittedRevision = requestDoc["_revision"];
+  if (submittedRevision.isNull() ||
+      !submittedRevision.is<uint32_t>() ||
+      submittedRevision.as<uint32_t>() != configRevision(state->config)) {
+    server.send(HTTP_CONFLICT, "text/plain", "Settings changed on the device. Reload the page before saving.");
+    return;
+  }
+
+  JsonVariantConst radius = requestDoc["flight"]["radius_nm"];
+  if (!radius.isNull() &&
+      (!radius.is<int>() || radius.as<int>() < 1 || radius.as<int>() > MAX_FLIGHT_RADIUS_NM)) {
+    server.send(HTTP_BAD_REQUEST, "text/plain", "Flight search radius must be between 1 and 250 nm.");
+    return;
+  }
   
   if (JsonSerializer::parseConfig(body.c_str(), *state)) {
     if (saveCallback) saveCallback();
@@ -1414,6 +1463,8 @@ void WebServerService::handleSave() {
 
 void WebServerService::handleUpdate() {
   String jsonResponse = JsonSerializer::buildAppStateJson(*state);
+  jsonResponse.remove(jsonResponse.length() - 1);
+  jsonResponse += ",\"config_revision\":" + String(configRevision(state->config)) + "}";
   server.send(HTTP_OK, "application/json", jsonResponse);
 }
 

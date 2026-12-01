@@ -2,16 +2,29 @@
 
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 
 IssService::IssService() {}
 
 bool IssService::fetchPosition(const String& units, IssData& sample) {
+  if (fetchOpenNotifyPosition(units, sample)) return true;
+
+  Serial.println("IssService: Open Notify unavailable; trying Where the ISS at? full data.");
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  client.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT_SEC);
+
   HTTPClient http;
   String url = String(ISS_API_URL) + "?units=" + units;
   Serial.println("IssService: Fetching ISS position -> " + url);
 
   http.setReuse(false);
-  http.begin(url);
+  if (!http.begin(client, url)) {
+    Serial.println("IssService: Failed to initialize HTTPS request.");
+    http.end();
+    return false;
+  }
   http.setConnectTimeout(5000);
   http.setTimeout(5000);
 
@@ -45,8 +58,63 @@ bool IssService::fetchPosition(const String& units, IssData& sample) {
   sample.altitude = doc["altitude"].as<float>();
   sample.velocity = doc["velocity"].as<float>();
   sample.is_daylight = (doc["visibility"].as<String>() == "daylight");
+  sample.has_visibility = true;
+  sample.position_only_fallback = false;
   sample.timestamp = doc["timestamp"].as<long>();
   sample.units = units;
+  return true;
+}
+
+bool IssService::fetchOpenNotifyPosition(const String& units, IssData& sample) {
+  Serial.println("IssService: Fetching position from Open Notify.");
+
+  HTTPClient http;
+  http.setReuse(false);
+  if (!http.begin(ISS_FALLBACK_API_URL)) {
+    Serial.println("IssService: Failed to initialize Open Notify request.");
+    http.end();
+    return false;
+  }
+  http.setConnectTimeout(5000);
+  http.setTimeout(5000);
+
+  int httpCode = http.GET();
+  if (httpCode != HTTP_CODE_OK) {
+    Serial.printf("IssService: Open Notify request failed, code: %d\n", httpCode);
+    http.end();
+    return false;
+  }
+
+  String payload = http.getString();
+  http.end();
+
+  DynamicJsonDocument filter(128);
+  filter["message"] = true;
+  filter["timestamp"] = true;
+  filter["iss_position"]["latitude"] = true;
+  filter["iss_position"]["longitude"] = true;
+
+  DynamicJsonDocument doc(256);
+  DeserializationError error = deserializeJson(doc, payload, DeserializationOption::Filter(filter));
+  if (error || doc["message"] != "success" ||
+      doc["iss_position"]["latitude"].isNull() || doc["iss_position"]["longitude"].isNull()) {
+    Serial.printf("IssService: Open Notify JSON parsing failed: %s\n", error ? error.c_str() : "no position");
+    return false;
+  }
+
+  sample.latitude = doc["iss_position"]["latitude"].as<float>();
+  sample.longitude = doc["iss_position"]["longitude"].as<float>();
+  sample.altitude = NAN;
+  sample.velocity = NAN;
+  sample.is_daylight = false;
+  sample.has_visibility = false;
+  sample.position_only_fallback = true;
+  sample.country_code = "";
+  sample.timestamp = doc["timestamp"].as<long>();
+  sample.units = units;
+
+  Serial.printf("IssService: Open Notify position received. Lat: %.4f, Lon: %.4f\n",
+                sample.latitude, sample.longitude);
   return true;
 }
 
@@ -61,7 +129,7 @@ bool IssService::fetchIss(const Config& config, IssData& data, bool resolveDirec
   if (isValid(data) && sampleGap > 0 && sampleGap <= MAX_DIRECTION_SAMPLE_GAP_SEC) {
     fresh.prev_latitude = data.latitude;
     fresh.prev_timestamp = data.timestamp;
-  } else if (resolveDirection) {
+  } else if (resolveDirection && !fresh.position_only_fallback) {
     Serial.println("IssService: No recent previous sample, fetching a second position to determine direction...");
     IssData first = fresh;
     for (int attempt = 0; attempt < DIRECTION_FETCH_ATTEMPTS; attempt++) {
@@ -85,29 +153,38 @@ bool IssService::fetchIss(const Config& config, IssData& data, bool resolveDirec
     fresh.prev_latitude = NAN;
   }
 
-  String coordsUrl = String(COORDINATES_API_URL) + String(fresh.latitude, 4) + "," + String(fresh.longitude, 4);
-  Serial.println("IssService: Fetching country below -> " + coordsUrl);
+  if (!fresh.position_only_fallback) {
+    String coordsUrl = String(COORDINATES_API_URL) + String(fresh.latitude, 4) + "," + String(fresh.longitude, 4);
+    Serial.println("IssService: Fetching country below -> " + coordsUrl);
 
-  HTTPClient coordsHttp;
-  coordsHttp.setReuse(false);
-  coordsHttp.begin(coordsUrl);
-  coordsHttp.setConnectTimeout(5000);
-  coordsHttp.setTimeout(5000);
+    WiFiClientSecure coordsClient;
+    coordsClient.setInsecure();
+    coordsClient.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT_SEC);
 
-  int coordsCode = coordsHttp.GET();
-  if (coordsCode == HTTP_CODE_OK) {
-    String coordsPayload = coordsHttp.getString();
-    DynamicJsonDocument coordsFilter(64);
-    coordsFilter["country_code"] = true;
+    HTTPClient coordsHttp;
+    coordsHttp.setReuse(false);
+    if (coordsHttp.begin(coordsClient, coordsUrl)) {
+      coordsHttp.setConnectTimeout(5000);
+      coordsHttp.setTimeout(5000);
 
-    DynamicJsonDocument coordsDoc(128);
-    if (!deserializeJson(coordsDoc, coordsPayload, DeserializationOption::Filter(coordsFilter))) {
-      fresh.country_code = coordsDoc["country_code"].as<String>();
+      int coordsCode = coordsHttp.GET();
+      if (coordsCode == HTTP_CODE_OK) {
+        String coordsPayload = coordsHttp.getString();
+        DynamicJsonDocument coordsFilter(64);
+        coordsFilter["country_code"] = true;
+
+        DynamicJsonDocument coordsDoc(128);
+        if (!deserializeJson(coordsDoc, coordsPayload, DeserializationOption::Filter(coordsFilter))) {
+          fresh.country_code = coordsDoc["country_code"].as<String>();
+        }
+      } else {
+        Serial.printf("IssService: Country lookup failed, code: %d\n", coordsCode);
+      }
+    } else {
+      Serial.println("IssService: Failed to initialize country lookup.");
     }
-  } else {
-    Serial.printf("IssService: Country lookup failed, code: %d\n", coordsCode);
+    coordsHttp.end();
   }
-  coordsHttp.end();
 
   fresh.fetched_at_ms = millis();
   data = fresh;

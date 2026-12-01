@@ -123,13 +123,14 @@ void handleLongPress() {
 // Full Data Sync
 void updateAllData() {
   nightModeService.reset();
-  dataSyncService.runFullSync(appState);
   displayService.jumpToFirstEnabledScreen(appState);
   lastScreenSwitch = millis();
+  dataSyncService.requestFullSync();
 }
 
 // Global function wrapper for the class method
 void updateAllDataCallback() {
+  configManager.saveConfig(appState.config);
   updateAllData();
 }
 
@@ -178,11 +179,6 @@ void setup() {
         "Loading..."
     }, true);
 
-    delay(3000); 
-
-    // 4. Initial Data Fetch (Synchronous)
-    updateAllData();
-
   } else {
     Serial.println("Failed to connect and timed out. Staying in AP Mode.");
     displayService.showOLEDStatus({"\n", "Connect Failed!", "\n", "Use Web Panel to set WiFi."}, true);
@@ -191,6 +187,10 @@ void setup() {
   // 5. Initialize Web Server
   webServerService.setAppState(&appState);
   webServerService.begin();
+
+  if (WiFi.status() == WL_CONNECTED) {
+    updateAllData();
+  }
 }
 
 void loop() {
@@ -198,7 +198,7 @@ void loop() {
   bambuService.loop();
   hardwareService.tick();
 
-  if (pcMonitorService.handleSerial(appState)) {
+  if (pcMonitorService.handleSerial(appState, !appState.data_sync_in_progress)) {
     Serial.println("Config updated via USB! Saving and applying...");
     configManager.saveConfig(appState.config);
     updateAllData();

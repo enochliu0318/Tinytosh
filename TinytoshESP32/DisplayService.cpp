@@ -934,8 +934,8 @@ void DisplayService::drawIssScreen(const Config& config, const IssData& data) {
         isMiles ? "DIST MI" : "DIST KM"
     };
     String values[3] = {
-        String((int)round(data.altitude)),
-        String((int)round(data.velocity)),
+        isnan(data.altitude) ? String("--") : String((int)round(data.altitude)),
+        isnan(data.velocity) ? String("--") : String((int)round(data.velocity)),
         String((int)round(IssService::distanceFrom(data, config.latitude, config.longitude)))
     };
 
@@ -1045,7 +1045,7 @@ void DisplayService::drawIssScreen(const Config& config, const IssData& data) {
     int iy = toMapY(issLat);
     display.fillCircle(ix, iy, 4, SSD1306_BLACK);
     display.drawCircle(ix, iy, 3, SSD1306_WHITE);
-    if (data.is_daylight) display.fillCircle(ix, iy, 1, SSD1306_WHITE);
+    if (data.has_visibility && data.is_daylight) display.fillCircle(ix, iy, 1, SSD1306_WHITE);
 
     // 5. Coordinates
     const int coordsGap = 6;

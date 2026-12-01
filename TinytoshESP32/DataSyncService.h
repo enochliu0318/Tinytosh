@@ -10,6 +10,7 @@ public:
     bool isDue(ScreenType screen, const Config& config, bool nightModeLatched) const;
     void markFetched(ScreenType screen);
     void runFullSync(AppState& state);
+    void requestFullSync();
     void maybeStartBackgroundSync(AppState& state, bool nightModeLatched);
 
 private:
@@ -18,11 +19,13 @@ private:
 
     FetchTrackers trackers;
 
-    bool isBackgroundSyncRunning = false;
+    volatile bool isBackgroundSyncRunning = false;
+    volatile bool forceFullSyncRequested = false;
+    volatile bool activeFullSync = false;
     TaskHandle_t backgroundSyncTaskHandle = NULL;
     AppState* activeState = nullptr;
     bool activeNightModeLatched = false;
-    unsigned long lastFailedAttempt = 0;
+    volatile unsigned long lastFailedAttempt = 0;
 
     unsigned long getGlobalIntervalMs(const Config& config, bool nightModeLatched) const;
     bool isFetchDue(unsigned long lastFetch, int customMin, const Config& config, bool nightModeLatched) const;

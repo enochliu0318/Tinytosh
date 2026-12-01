@@ -87,7 +87,7 @@ This is the fastest way to get started. You do not need to install VS Code, Ardu
 1.  Connect your ESP32-C3 to your computer via USB.
 2.  Open the **[Tinytosh Web Installer](https://vladimirgitsarev.github.io/Tinytosh/)** in a Chromium-based browser (Chrome, Edge, Opera, Brave).
 3.  Click **"Connect"** and select your device from the list.
-4.  Click **"Install Tinytosh"** to flash the latest firmware automatically.
+4.  Click **"Connect & Update Tinytosh"** to flash the latest firmware automatically. The installer updates firmware without erasing saved Wi-Fi or device settings.
 
 You can build this project using **PlatformIO** (VS Code) or the **Arduino IDE**.
 
@@ -213,9 +213,11 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 * IP Geolocation by [ip-api](https://ip-api.com/).
 * Public Holidays data provided by [Nager.Date](https://date.nager.at/).
 * Weather and AQI data provided by [Open-Meteo](https://open-meteo.com/).
+* Weather fallback data provided by [MET Norway](https://www.met.no/en).
 * Daylight data provided by [Sunrise-Sunset](https://sunrise-sunset.org/).
 * Moon Phase data provided by [US Naval Observatory](https://aa.usno.navy.mil/).
 * ISS position data provided by [Where the ISS at?](https://wheretheiss.at/).
+* ISS position-only fallback provided by [Open Notify](http://open-notify.org/Open-Notify-API/ISS-Location-Now/).
 * Flight data provided by [adsb.lol](https://adsb.lol/), aircraft details by [adsbdb](https://www.adsbdb.com/).
 * Population data provided by [The World Bank](https://data.worldbank.org/).
 * Stock data provided by [Yahoo Finance](https://finance.yahoo.com/).
@@ -228,6 +230,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 | Version | Date | Key Changes |
 | :--- | :--- | :--- |
+| **v1.1.6** | *Dec 2026* | 🌦️ Added a MET Norway weather fallback and clearer stale-data status. 🛰️ Added an ISS position fallback. 🛩️ Capped flight search radius to the ADSB.lol limit. 🔄 Kept the local web panel responsive during data refreshes and made Web Flasher updates preserve saved settings. |
 | **v1.1.5** | *Oct 2026* | 🛰️ Added **ISS Tracker** screen with live Map and minimalistic Text modes. 🔌 Improved PC app connectivity (smarter USB/Wi-Fi switching and recovery). 🐛 Small fixes and improvements. |
 | **v1.1.4** | *Oct 2026* | 🛩️ Added **Flight Radar** screen: live multi-aircraft radar view or a dedicated Closest Aircraft dashboard, with configurable search radius, Aviation/Metric units, and per-badge Primary/Secondary info. 🌤️🍃 **Weather & Air Quality Overhaul:** replaced the single "Hide Top Bar" toggle with a "With/No Header" layout choice and up to 3 or 6 selectable extra readings. 🔘 Added a **Switch Button** hardware option alongside the Touch Sensor. 🕹️ Added the **Tinytosh Simulator** — a browser-based Wokwi build you can try with zero hardware. |
 | **v1.1.3** | *Sep 2026* | ⏱️ Added **Custom Data Sync Intervals** for Weather, AQI, Stocks, Crypto, and Currency — override the global refresh rate independently per screen. 👆👆 Added **Double-Click Navigation**: single tap moves to the next screen, double tap now jumps back to the previous one. ⚙️ Internal firmware refactor for cleaner, more maintainable code. |

@@ -56,6 +56,12 @@ bool FlightService::fetchNearbyAircraft(const Config& config, FlightAircraft* ou
     outCount = 0;
     outTotalCount = 0;
 
+    if (config.flight_radius_nm < 1 || config.flight_radius_nm > MAX_FLIGHT_RADIUS_NM) {
+        Serial.printf("FlightService: Unsupported radius %d nm; limit is %d nm.\n",
+                      config.flight_radius_nm, MAX_FLIGHT_RADIUS_NM);
+        return false;
+    }
+
     const float radarHalfHeightKm = (config.flight_radius_nm * KM_PER_NAUTICAL_MILE) / sqrt(5.0f);
     const float radarHalfWidthKm = radarHalfHeightKm * 2.0f;
     float cosLat = cos(radians(config.latitude));
