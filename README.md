@@ -230,6 +230,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 | Version | Date | Key Changes |
 | :--- | :--- | :--- |
+| **v1.1.7** | *Dec 2026* | 💾 Web settings now wait through an active data refresh and rebase only edited fields, preventing failed saves and lost changes. |
 | **v1.1.6** | *Dec 2026* | 🌦️ Added a MET Norway weather fallback and clearer stale-data status. 🛰️ Added an ISS position fallback. 🛩️ Capped flight search radius to the ADSB.lol limit. 🔄 Kept the local web panel responsive during data refreshes and made Web Flasher updates preserve saved settings. |
 | **v1.1.5** | *Oct 2026* | 🛰️ Added **ISS Tracker** screen with live Map and minimalistic Text modes. 🔌 Improved PC app connectivity (smarter USB/Wi-Fi switching and recovery). 🐛 Small fixes and improvements. |
 | **v1.1.4** | *Oct 2026* | 🛩️ Added **Flight Radar** screen: live multi-aircraft radar view or a dedicated Closest Aircraft dashboard, with configurable search radius, Aviation/Metric units, and per-badge Primary/Secondary info. 🌤️🍃 **Weather & Air Quality Overhaul:** replaced the single "Hide Top Bar" toggle with a "With/No Header" layout choice and up to 3 or 6 selectable extra readings. 🔘 Added a **Switch Button** hardware option alongside the Touch Sensor. 🕹️ Added the **Tinytosh Simulator** — a browser-based Wokwi build you can try with zero hardware. |
