@@ -7,10 +7,6 @@
 IssService::IssService() {}
 
 bool IssService::fetchPosition(const String& units, IssData& sample) {
-  if (fetchOpenNotifyPosition(units, sample)) return true;
-
-  Serial.println("IssService: Open Notify unavailable; trying Where the ISS at? full data.");
-
   WiFiClientSecure client;
   client.setInsecure();
   client.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT_SEC);
@@ -23,7 +19,7 @@ bool IssService::fetchPosition(const String& units, IssData& sample) {
   if (!http.begin(client, url)) {
     Serial.println("IssService: Failed to initialize HTTPS request.");
     http.end();
-    return false;
+    return fetchOpenNotifyPosition(units, sample);
   }
   http.setConnectTimeout(5000);
   http.setTimeout(5000);
@@ -32,7 +28,7 @@ bool IssService::fetchPosition(const String& units, IssData& sample) {
   if (httpCode != HTTP_CODE_OK) {
     Serial.printf("IssService: HTTP GET failed, code: %d\n", httpCode);
     http.end();
-    return false;
+    return fetchOpenNotifyPosition(units, sample);
   }
 
   String payload = http.getString();
@@ -48,21 +44,23 @@ bool IssService::fetchPosition(const String& units, IssData& sample) {
 
   DynamicJsonDocument doc(512);
   DeserializationError error = deserializeJson(doc, payload, DeserializationOption::Filter(filter));
-  if (error || !doc.containsKey("latitude")) {
-    Serial.printf("IssService: JSON parsing failed: %s\n", error ? error.c_str() : "no position");
-    return false;
+  if (!error && doc["latitude"].is<float>() && doc["longitude"].is<float>() &&
+      doc["altitude"].is<float>() && doc["velocity"].is<float>()) {
+    sample.latitude = doc["latitude"].as<float>();
+    sample.longitude = doc["longitude"].as<float>();
+    sample.altitude = doc["altitude"].as<float>();
+    sample.velocity = doc["velocity"].as<float>();
+    sample.is_daylight = (doc["visibility"].as<String>() == "daylight");
+    sample.has_visibility = true;
+    sample.position_only_fallback = false;
+    sample.timestamp = doc["timestamp"].as<long>();
+    sample.units = units;
+    return true;
   }
 
-  sample.latitude = doc["latitude"].as<float>();
-  sample.longitude = doc["longitude"].as<float>();
-  sample.altitude = doc["altitude"].as<float>();
-  sample.velocity = doc["velocity"].as<float>();
-  sample.is_daylight = (doc["visibility"].as<String>() == "daylight");
-  sample.has_visibility = true;
-  sample.position_only_fallback = false;
-  sample.timestamp = doc["timestamp"].as<long>();
-  sample.units = units;
-  return true;
+  Serial.printf("IssService: Full telemetry unavailable: %s\n",
+                error ? error.c_str() : "missing position or telemetry");
+  return fetchOpenNotifyPosition(units, sample);
 }
 
 bool IssService::fetchOpenNotifyPosition(const String& units, IssData& sample) {
@@ -104,8 +102,12 @@ bool IssService::fetchOpenNotifyPosition(const String& units, IssData& sample) {
 
   sample.latitude = doc["iss_position"]["latitude"].as<float>();
   sample.longitude = doc["iss_position"]["longitude"].as<float>();
-  sample.altitude = NAN;
-  sample.velocity = NAN;
+  constexpr float NOMINAL_ALTITUDE_KM = 408.0f;
+  constexpr float NOMINAL_SPEED_KMH = 27600.0f;
+  constexpr float KM_TO_MILES = 0.621371f;
+  float unitConversion = units == "miles" ? KM_TO_MILES : 1.0f;
+  sample.altitude = NOMINAL_ALTITUDE_KM * unitConversion;
+  sample.velocity = NOMINAL_SPEED_KMH * unitConversion;
   sample.is_daylight = false;
   sample.has_visibility = false;
   sample.position_only_fallback = true;

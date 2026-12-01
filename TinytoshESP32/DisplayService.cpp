@@ -933,9 +933,10 @@ void DisplayService::drawIssScreen(const Config& config, const IssData& data) {
         isMiles ? "SPD MPH" : "SPD KM/H",
         isMiles ? "DIST MI" : "DIST KM"
     };
+    String estimatePrefix = data.position_only_fallback ? "~" : "";
     String values[3] = {
-        isnan(data.altitude) ? String("--") : String((int)round(data.altitude)),
-        isnan(data.velocity) ? String("--") : String((int)round(data.velocity)),
+        isnan(data.altitude) ? String("--") : estimatePrefix + String((int)round(data.altitude)),
+        isnan(data.velocity) ? String("--") : estimatePrefix + String((int)round(data.velocity)),
         String((int)round(IssService::distanceFrom(data, config.latitude, config.longitude)))
     };
 

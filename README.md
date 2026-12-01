@@ -230,6 +230,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 | Version | Date | Key Changes |
 | :--- | :--- | :--- |
+| **v1.1.8** | *Dec 2026* | 💱 Fixed saving individual currency changes such as CNY. 🛰️ Prefer complete ISS telemetry and show clearly marked nominal altitude/speed estimates when only position data is available. |
 | **v1.1.7** | *Dec 2026* | 💾 Web settings now wait through an active data refresh and rebase only edited fields, preventing failed saves and lost changes. |
 | **v1.1.6** | *Dec 2026* | 🌦️ Added a MET Norway weather fallback and clearer stale-data status. 🛰️ Added an ISS position fallback. 🛩️ Capped flight search radius to the ADSB.lol limit. 🔄 Kept the local web panel responsive during data refreshes and made Web Flasher updates preserve saved settings. |
 | **v1.1.5** | *Oct 2026* | 🛰️ Added **ISS Tracker** screen with live Map and minimalistic Text modes. 🔌 Improved PC app connectivity (smarter USB/Wi-Fi switching and recovery). 🐛 Small fixes and improvements. |

@@ -225,8 +225,9 @@ String JsonSerializer::buildAppStateJson(const AppState& state) {
         iss["over"] = IssService::getLocationName(state.iss);
         iss["lat"] = String(issLat, 2);
         iss["lon"] = String(issLon, 2);
-        iss["altitude"] = isnan(state.iss.altitude) ? "--" : String((int)round(state.iss.altitude)) + (isMiles ? " mi" : " km");
-        iss["velocity"] = isnan(state.iss.velocity) ? "--" : String((int)round(state.iss.velocity)) + (isMiles ? " mph" : " km/h");
+        String estimatePrefix = state.iss.position_only_fallback ? "~" : "";
+        iss["altitude"] = isnan(state.iss.altitude) ? "--" : estimatePrefix + String((int)round(state.iss.altitude)) + (isMiles ? " mi" : " km");
+        iss["velocity"] = isnan(state.iss.velocity) ? "--" : estimatePrefix + String((int)round(state.iss.velocity)) + (isMiles ? " mph" : " km/h");
         iss["distance"] = String((int)round(IssService::distanceFrom(state.iss, state.config.latitude, state.config.longitude))) + (isMiles ? " mi" : " km");
         iss["visibility"] = !state.iss.has_visibility ? "unknown" : (state.iss.is_daylight ? "daylight" : "eclipsed");
     }
@@ -523,19 +524,25 @@ bool JsonSerializer::parseConfig(const char* jsonString, AppState& state) {
         JsonObject g = doc["currency"];
         if (g.containsKey("fn")) config.currency_fn = g["fn"] == 1;
         if (g.containsKey("custom_sync_min")) config.custom_currency_int_min = g["custom_sync_min"];
-        if (g.containsKey("bases")) {
-            JsonArray arrB = g["bases"].as<JsonArray>();
-            JsonArray arrT = g["targets"].as<JsonArray>();
-            JsonArray arrM = g["multipliers"].as<JsonArray>();
-            config.currency_count = 0;
-            for (int i = 0; i < arrB.size(); i++) {
-                if (config.currency_count < MAX_MULTI_ENTRIES) {
-                    config.currency_bases[config.currency_count] = arrB[i].as<String>();
-                    config.currency_targets[config.currency_count] = arrT[i].as<String>();
-                    config.currency_multipliers[config.currency_count] = arrM[i].as<int>();
-                    config.currency_count++;
-                }
+        bool hasBases = g.containsKey("bases");
+        bool hasTargets = g.containsKey("targets");
+        bool hasMultipliers = g.containsKey("multipliers");
+        if (hasBases || hasTargets || hasMultipliers) {
+            JsonArray arrB = hasBases ? g["bases"].as<JsonArray>() : JsonArray();
+            JsonArray arrT = hasTargets ? g["targets"].as<JsonArray>() : JsonArray();
+            JsonArray arrM = hasMultipliers ? g["multipliers"].as<JsonArray>() : JsonArray();
+            size_t count = hasBases ? arrB.size() : (hasTargets ? arrT.size() : arrM.size());
+            if (hasBases && hasTargets && hasMultipliers) {
+                if (arrT.size() < count) count = arrT.size();
+                if (arrM.size() < count) count = arrM.size();
             }
+            if (count > MAX_MULTI_ENTRIES) count = MAX_MULTI_ENTRIES;
+            for (size_t i = 0; i < count; i++) {
+                if (hasBases) config.currency_bases[i] = arrB[i].as<String>();
+                if (hasTargets) config.currency_targets[i] = arrT[i].as<String>();
+                if (hasMultipliers) config.currency_multipliers[i] = arrM[i].as<int>();
+            }
+            config.currency_count = count;
             if (config.currency_count == 0) { config.currency_bases[0] = "usd"; config.currency_targets[0] = "eur"; config.currency_multipliers[0] = 1; config.currency_count = 1; }
         }
     }

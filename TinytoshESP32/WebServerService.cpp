@@ -571,7 +571,7 @@ void WebServerService::handleRoot() {
             add("<label>Display Units:</label><div class='radio-group'>");
             add("<label class='radio-label'><input type='radio' name='iss_units' value='kilometers' " + String(config.iss_units != "miles" ? "checked" : "") + "> Kilometers (km, km/h)</label>");
             add("<label class='radio-label'><input type='radio' name='iss_units' value='miles' " + String(config.iss_units == "miles" ? "checked" : "") + "> Miles (mi, mph)</label></div>");
-            add("<p class='help-text mt-0'>The position keeps moving along the predicted orbit between syncs.</p>");
+            add("<p class='help-text mt-0'>The position keeps moving along the predicted orbit between syncs. When full telemetry is unavailable, altitude and speed are nominal estimates marked with ~.</p>");
             add("<hr>");
             add("<label class='checkbox-label' id='customIssSyncLbl'><input type='checkbox' id='customIssSyncChk' name='custom_iss_sync_ui' value='1' " + String(config.custom_iss_int_min > 0 ? "checked" : "") + "> Custom Data Sync</label>");
             add("<div id='customIssSyncFields' class='collapsible" + String(config.custom_iss_int_min > 0 ? "" : " hidden") + "'>");
@@ -1114,6 +1114,9 @@ void WebServerService::handleRoot() {
   add("function getChangedFormValues(values) {");
   add("  const changed = {};");
   add("  Object.keys(values).forEach(key => { if (JSON.stringify(values[key]) !== JSON.stringify(baselineFormValues[key])) changed[key] = values[key]; });");
+  add("  if (['currency_bases', 'currency_targets', 'currency_multipliers'].some(key => Object.prototype.hasOwnProperty.call(changed, key))) {");
+  add("    ['currency_bases', 'currency_targets', 'currency_multipliers'].forEach(key => changed[key] = values[key]);");
+  add("  }");
   add("  return changed;");
   add("}");
 
