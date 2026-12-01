@@ -640,9 +640,10 @@ void WebServerService::handleRoot() {
               add("<label class='checkbox-label'><input type='checkbox' name='hide_empty_flight' value='1' " + String(config.hide_empty_flight ? "checked" : "") + "> Hide empty screen</label>");
               add("<p class='help-text mt-0'>Screen is excluded from rotation when no aircraft are found nearby.</p>");
               add("<hr>");
-              add("<label class='checkbox-label' id='customFlightSyncLbl'><input type='checkbox' id='customFlightSyncChk' name='custom_flight_sync_ui' value='1' " + String(config.custom_flight_int_min > 0 ? "checked" : "") + "> Custom Data Sync</label>");
-              add("<div id='customFlightSyncFields' class='collapsible" + String(config.custom_flight_int_min > 0 ? "" : " hidden") + "'>");
-              add("<label class='mt-0'>Custom Data Sync Interval (Mins):</label><input type='number' min='1' id='customFlightSyncInt' name='custom_flight_int_min' value='" + String(config.custom_flight_int_min > 0 ? config.custom_flight_int_min : config.refresh_interval_min) + "'>");
+              add("<label class='checkbox-label' id='customFlightSyncLbl'><input type='checkbox' id='customFlightSyncChk' name='custom_flight_sync_ui' value='1' " + String(config.custom_flight_int_sec > 0 ? "checked" : "") + "> Custom Data Sync</label>");
+              add("<div id='customFlightSyncFields' class='collapsible" + String(config.custom_flight_int_sec > 0 ? "" : " hidden") + "'>");
+              add("<label class='mt-0'>Flight Data Sync Interval (Seconds):</label><input type='number' min='" + String(MIN_FLIGHT_SYNC_INTERVAL_SEC) + "' max='" + String(MAX_FLIGHT_SYNC_INTERVAL_SEC) + "' step='5' id='customFlightSyncInt' name='custom_flight_int_sec' value='" + String(config.custom_flight_int_sec > 0 ? config.custom_flight_int_sec : DEFAULT_FLIGHT_SYNC_INTERVAL_SEC) + "'>");
+              add("<p class='help-text mt-0'>Default: 30 seconds. Feed coverage and aircraft transponder updates can still be delayed.</p>");
               add("</div>");
               add("</div></div>");
               break;
@@ -1077,7 +1078,7 @@ void WebServerService::handleRoot() {
   add("  daylight_min: ['daylight','minimal'],");
   add("  moon_min: ['moon','minimal'],");
   add("  iss_mode: ['iss','mode'], iss_units: ['iss','units'], custom_iss_int_min: ['iss','custom_sync_min'],");
-  add("  flight_mode: ['flight','mode'], flight_radius_nm: ['flight','radius_nm'], flight_units: ['flight','units'], flight_primary_info: ['flight','primary_info'], flight_secondary_info: ['flight','secondary_info'], custom_flight_int_min: ['flight','custom_sync_min'],");
+  add("  flight_mode: ['flight','mode'], flight_radius_nm: ['flight','radius_nm'], flight_units: ['flight','units'], flight_primary_info: ['flight','primary_info'], flight_secondary_info: ['flight','secondary_info'], custom_flight_int_sec: ['flight','custom_sync_sec'],");
   add("  pop_show_world: ['population','show_world'], pop_show_country: ['population','show_country'],");
   add("  stock_fn: ['stocks','fn'], custom_stock_int_min: ['stocks','custom_sync_min'], stock_symbols: ['stocks','symbols'],");
   add("  crypto_fn: ['crypto','fn'], custom_crypto_int_min: ['crypto','custom_sync_min'], crypto_ids: ['crypto','ids'],");
@@ -1103,7 +1104,7 @@ void WebServerService::handleRoot() {
   add("  jsonObj['currency_multipliers'] = Array.from(form.querySelectorAll('select[name=\"currency_multipliers[]\"]')).map(s => Number(s.value));");
   add("  jsonObj['weather_values'] = Array.from(form.querySelectorAll('.weather-val-chk:checked')).map(cb => cb.dataset.key);");
   add("  jsonObj['aqi_values'] = Array.from(form.querySelectorAll('.aqi-val-chk:checked')).map(cb => cb.dataset.key);");
-  add("  const customSyncPairs = [['customWeatherSyncChk','customWeatherSyncInt','custom_weather_int_min'], ['customAqiSyncChk','customAqiSyncInt','custom_aqi_int_min'], ['customStockSyncChk','customStockSyncInt','custom_stock_int_min'], ['customCryptoSyncChk','customCryptoSyncInt','custom_crypto_int_min'], ['customCurrencySyncChk','customCurrencySyncInt','custom_currency_int_min'], ['customIssSyncChk','customIssSyncInt','custom_iss_int_min'], ['customFlightSyncChk','customFlightSyncInt','custom_flight_int_min']];");
+  add("  const customSyncPairs = [['customWeatherSyncChk','customWeatherSyncInt','custom_weather_int_min'], ['customAqiSyncChk','customAqiSyncInt','custom_aqi_int_min'], ['customStockSyncChk','customStockSyncInt','custom_stock_int_min'], ['customCryptoSyncChk','customCryptoSyncInt','custom_crypto_int_min'], ['customCurrencySyncChk','customCurrencySyncInt','custom_currency_int_min'], ['customIssSyncChk','customIssSyncInt','custom_iss_int_min'], ['customFlightSyncChk','customFlightSyncInt','custom_flight_int_sec']];");
   add("  customSyncPairs.forEach(([chkId, intId, key]) => { const chk = document.getElementById(chkId); const intEl = document.getElementById(intId); jsonObj[key] = (chk && chk.checked && intEl) ? Number(intEl.value) : -1; });");
   add("  jsonObj['anim_mask'] = mask;");
   add("  jsonObj['screen_order'] = document.getElementById('screenOrderInput').value;");
@@ -1259,7 +1260,7 @@ void WebServerService::handleRoot() {
   add("    setRadio('flight_primary_info', c.flight.primary_info);");
   add("    setRadio('flight_secondary_info', c.flight.secondary_info);");
   add("    setCb('customFlightSyncChk', c.flight.custom_sync_min > 0 ? 1 : 0);");
-  add("    setVal('custom_flight_int_min', c.flight.custom_sync_min > 0 ? c.flight.custom_sync_min : c.general.refresh_min);");
+  add("    setVal('custom_flight_int_sec', c.flight.custom_sync_sec > 0 ? c.flight.custom_sync_sec : 30);");
 
   add("    setCb('showPopulation', c.screens.show_population);");
   add("    setCb('pop_show_world', c.population.show_world, true);");
@@ -1479,6 +1480,16 @@ void WebServerService::handleSave() {
   if (!radius.isNull() &&
       (!radius.is<int>() || radius.as<int>() < 1 || radius.as<int>() > MAX_FLIGHT_RADIUS_NM)) {
     server.send(HTTP_BAD_REQUEST, "text/plain", "Flight search radius must be between 1 and 250 nm.");
+    return;
+  }
+
+  JsonVariantConst flightInterval = requestDoc["flight"]["custom_sync_sec"];
+  if (!flightInterval.isNull() &&
+      (!flightInterval.is<int>() ||
+       (flightInterval.as<int>() > 0 &&
+        (flightInterval.as<int>() < MIN_FLIGHT_SYNC_INTERVAL_SEC ||
+         flightInterval.as<int>() > MAX_FLIGHT_SYNC_INTERVAL_SEC)))) {
+    server.send(HTTP_BAD_REQUEST, "text/plain", "Flight sync interval must be between 15 and 3600 seconds.");
     return;
   }
   

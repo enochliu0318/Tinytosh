@@ -54,6 +54,16 @@ bool DataSyncService::isGlobalSyncDue(const Config& config, bool nightModeLatche
     return (millis() - trackers.lastDataUpdate) > getGlobalIntervalMs(config, nightModeLatched);
 }
 
+bool DataSyncService::isFlightFetchDue(const Config& config, bool nightModeLatched) const {
+    if (config.custom_flight_int_sec <= 0) {
+        return isGlobalSyncDue(config, nightModeLatched);
+    }
+
+    unsigned long multiplier = nightModeLatched ? NIGHT_INTERVAL_MULTIPLIER : 1;
+    unsigned long intervalMs = (unsigned long)config.custom_flight_int_sec * 1000UL * multiplier;
+    return (millis() - trackers.lastFlightFetch) > intervalMs;
+}
+
 void DataSyncService::markGlobalSynced() {
     trackers.lastDataUpdate = millis();
 }
@@ -67,7 +77,7 @@ bool DataSyncService::isDue(ScreenType screen, const Config& config, bool nightM
         case SCREEN_ISS:
             return config.show_iss && isFetchDue(trackers.lastIssFetch, config.custom_iss_int_min, config, nightModeLatched);
         case SCREEN_FLIGHT:
-            return config.show_flight && isFetchDue(trackers.lastFlightFetch, config.custom_flight_int_min, config, nightModeLatched);
+            return config.show_flight && isFlightFetchDue(config, nightModeLatched);
         case SCREEN_STOCK:
             return config.show_stock && isFetchDue(trackers.lastStockFetch, config.custom_stock_int_min, config, nightModeLatched);
         case SCREEN_CRYPTO:

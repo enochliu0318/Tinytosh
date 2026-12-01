@@ -6,6 +6,9 @@
 const int MAX_MULTI_ENTRIES = 5;
 const int MAX_RADAR_AIRCRAFT = 6;
 const int MAX_FLIGHT_RADIUS_NM = 250;
+const int MIN_FLIGHT_SYNC_INTERVAL_SEC = 15;
+const int DEFAULT_FLIGHT_SYNC_INTERVAL_SEC = 30;
+const int MAX_FLIGHT_SYNC_INTERVAL_SEC = 3600;
 
 struct FetchTrackers {
   unsigned long lastDataUpdate = 0;
@@ -189,7 +192,7 @@ struct Config {
   String flight_units = "aviation";
   String flight_primary_info = "callsign";
   String flight_secondary_info = "none";
-  int custom_flight_int_min = 1;
+  int custom_flight_int_sec = DEFAULT_FLIGHT_SYNC_INTERVAL_SEC;
 
   // Animation Settings
   uint16_t anim_mask = 62;

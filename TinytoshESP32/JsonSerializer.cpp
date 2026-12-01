@@ -107,7 +107,10 @@ void JsonSerializer::populateConfigDoc(const Config& config, JsonObject configOb
     flight["units"] = config.flight_units;
     flight["primary_info"] = config.flight_primary_info;
     flight["secondary_info"] = config.flight_secondary_info;
-    flight["custom_sync_min"] = config.custom_flight_int_min;
+    flight["custom_sync_sec"] = config.custom_flight_int_sec;
+    flight["custom_sync_min"] = config.custom_flight_int_sec > 0
+        ? (config.custom_flight_int_sec + 59) / 60
+        : config.custom_flight_int_sec;
 
     JsonObject population = configObj.createNestedObject("population");
     population["show_world"] = config.pop_show_world ? 1 : 0;
@@ -487,7 +490,17 @@ bool JsonSerializer::parseConfig(const char* jsonString, AppState& state) {
         if (g.containsKey("units")) config.flight_units = g["units"].as<String>();
         if (g.containsKey("primary_info")) config.flight_primary_info = g["primary_info"].as<String>();
         if (g.containsKey("secondary_info")) config.flight_secondary_info = g["secondary_info"].as<String>();
-        if (g.containsKey("custom_sync_min")) config.custom_flight_int_min = g["custom_sync_min"];
+        if (g.containsKey("custom_sync_sec")) {
+            int intervalSec = g["custom_sync_sec"].as<int>();
+            if (intervalSec > 0 && intervalSec < MIN_FLIGHT_SYNC_INTERVAL_SEC) intervalSec = MIN_FLIGHT_SYNC_INTERVAL_SEC;
+            if (intervalSec > MAX_FLIGHT_SYNC_INTERVAL_SEC) intervalSec = MAX_FLIGHT_SYNC_INTERVAL_SEC;
+            config.custom_flight_int_sec = intervalSec;
+        } else if (g.containsKey("custom_sync_min")) {
+            int intervalMin = g["custom_sync_min"].as<int>();
+            config.custom_flight_int_sec = intervalMin > 0
+                ? (intervalMin > MAX_FLIGHT_SYNC_INTERVAL_SEC / 60 ? MAX_FLIGHT_SYNC_INTERVAL_SEC : intervalMin * 60)
+                : intervalMin;
+        }
     }
 
     if (doc.containsKey("population")) {

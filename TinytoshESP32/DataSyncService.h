@@ -29,6 +29,7 @@ private:
 
     unsigned long getGlobalIntervalMs(const Config& config, bool nightModeLatched) const;
     bool isFetchDue(unsigned long lastFetch, int customMin, const Config& config, bool nightModeLatched) const;
+    bool isFlightFetchDue(const Config& config, bool nightModeLatched) const;
 
     static void backgroundSyncTaskTrampoline(void* parameter);
     void runBackgroundSyncBody();
