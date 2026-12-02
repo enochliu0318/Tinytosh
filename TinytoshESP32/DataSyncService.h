@@ -17,8 +17,10 @@ public:
 private:
     static const int NIGHT_INTERVAL_MULTIPLIER = 10;
     static const unsigned long RETRY_BACKOFF_MS = 30000;
+    static const unsigned long WEATHER_RETRY_INTERVAL_MS = 60000;
 
     FetchTrackers trackers;
+    volatile bool weatherRetryPending = false;
 
     volatile bool isBackgroundSyncRunning = false;
     volatile bool forceFullSyncRequested = false;
@@ -33,6 +35,7 @@ private:
     unsigned long getGlobalIntervalMs(const Config& config, bool nightModeLatched) const;
     bool isFetchDue(unsigned long lastFetch, int customMin, const Config& config, bool nightModeLatched) const;
     bool isFlightFetchDue(const Config& config, bool nightModeLatched) const;
+    void markWeatherFetchResult(bool succeeded);
 
     static void backgroundSyncTaskTrampoline(void* parameter);
     void runBackgroundSyncBody();

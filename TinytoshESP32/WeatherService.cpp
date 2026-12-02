@@ -65,7 +65,7 @@ bool WeatherService::fetchWeather(const Config& config, WeatherData& data, const
   Serial.println("WeatherService: Open-Meteo unavailable; trying MET Norway fallback.");
   if (fetchMetNo(config, data, updateTime)) return true;
 
-  data.error = "Weather providers are temporarily unavailable";
+  data.error = "Weather providers are unavailable; retrying automatically";
   Serial.println("WeatherService: All weather providers failed.");
   return false;
 }

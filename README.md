@@ -230,6 +230,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 | Version | Date | Key Changes |
 | :--- | :--- | :--- |
+| **v1.2.3** | *Dec 2026* | 🌦️ Retry failed weather updates every minute and keep the last successful reading visible while providers are unavailable. |
 | **v1.2.2** | *Dec 2026* | 🖥️ Skip screen transition animations during data sync so page changes respond faster. |
 | **v1.2.1** | *Dec 2026* | 🌦️ Improved weather fallback parsing and retried transient air-quality connection failures. |
 | **v1.2.0** | *Dec 2026* | 🛩️ Prioritized Flight Radar refreshes after flight-setting changes and avoided repeated optional route/aircraft lookups in Closest Aircraft mode. |

@@ -71,6 +71,10 @@ void DataSyncService::markGlobalSynced() {
 bool DataSyncService::isDue(ScreenType screen, const Config& config, bool nightModeLatched) const {
     switch (screen) {
         case SCREEN_WEATHER:
+            if (!config.show_weather) return false;
+            if (weatherRetryPending) {
+                return (millis() - trackers.lastWeatherFetch) >= WEATHER_RETRY_INTERVAL_MS;
+            }
             return config.show_weather && isFetchDue(trackers.lastWeatherFetch, config.custom_weather_int_min, config, nightModeLatched);
         case SCREEN_AIR_QUALITY:
             return config.show_aqi && isFetchDue(trackers.lastAqiFetch, config.custom_aqi_int_min, config, nightModeLatched);
@@ -92,7 +96,10 @@ bool DataSyncService::isDue(ScreenType screen, const Config& config, bool nightM
 void DataSyncService::markFetched(ScreenType screen) {
     unsigned long now = millis();
     switch (screen) {
-        case SCREEN_WEATHER: trackers.lastWeatherFetch = now; break;
+        case SCREEN_WEATHER:
+            trackers.lastWeatherFetch = now;
+            weatherRetryPending = false;
+            break;
         case SCREEN_AIR_QUALITY: trackers.lastAqiFetch = now; break;
         case SCREEN_ISS: trackers.lastIssFetch = now; break;
         case SCREEN_FLIGHT: trackers.lastFlightFetch = now; break;
@@ -101,6 +108,11 @@ void DataSyncService::markFetched(ScreenType screen) {
         case SCREEN_CURRENCY: trackers.lastCurrencyFetch = now; break;
         default: break;
     }
+}
+
+void DataSyncService::markWeatherFetchResult(bool succeeded) {
+    markFetched(SCREEN_WEATHER);
+    weatherRetryPending = !succeeded;
 }
 
 void DataSyncService::requestFullSync() {
@@ -146,8 +158,8 @@ void DataSyncService::runFullSync(AppState& state) {
     if (config.show_weather) {
         displayService.showOLEDStatus({"\n", "\n", "Updating Weather...", "\n", "Location:", config.city}, true);
         String updateTime = TimeService::getCurrentTime(config.time_format);
-        weatherService.fetchWeather(config, state.weather, updateTime);
-        markFetched(SCREEN_WEATHER);
+        bool weatherFetched = weatherService.fetchWeather(config, state.weather, updateTime);
+        markWeatherFetchResult(weatherFetched);
     }
 
     // 5. Fetch Air Quality (Depends on Lat/Lon)
@@ -329,8 +341,8 @@ void DataSyncService::runBackgroundSyncBody() {
 
     // Custom-sync-eligible screens each check their own due status here.
     if (!flightOnlySync && (fullSync || isDue(SCREEN_WEATHER, config, nightModeLatched))) {
-        weatherService.fetchWeather(config, state.weather, TimeService::getCurrentTime(config.time_format));
-        markFetched(SCREEN_WEATHER);
+        bool weatherFetched = weatherService.fetchWeather(config, state.weather, TimeService::getCurrentTime(config.time_format));
+        markWeatherFetchResult(weatherFetched);
     }
     if (!flightOnlySync && (fullSync || isDue(SCREEN_AIR_QUALITY, config, nightModeLatched))) {
         airQualityService.fetchAirQuality(config, state.aqi);
