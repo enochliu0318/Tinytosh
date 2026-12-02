@@ -2489,6 +2489,13 @@ int DisplayService::getNextAnimationEffect(uint16_t mask) {
 }
 
 void DisplayService::animateTransition(int prevScreen, int prevSub, int nextScreen, int nextSub, const AppState& state) {
+    if (state.data_sync_in_progress) {
+        display.clearDisplay();
+        drawScreen(nextScreen, state, nextSub);
+        display.display();
+        return;
+    }
+
     int selectedEffect = getNextAnimationEffect(state.config.anim_mask);
     switch(selectedEffect) {
         case ANIM_SLIDE_HORIZONTAL: animateHorizontal(prevScreen, prevSub, nextScreen, nextSub, state); break;
