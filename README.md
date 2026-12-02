@@ -230,6 +230,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 | Version | Date | Key Changes |
 | :--- | :--- | :--- |
+| **v1.2.1** | *Dec 2026* | 🌦️ Improved weather fallback parsing and retried transient air-quality connection failures. |
 | **v1.2.0** | *Dec 2026* | 🛩️ Prioritized Flight Radar refreshes after flight-setting changes and avoided repeated optional route/aircraft lookups in Closest Aircraft mode. |
 | **v1.1.9** | *Dec 2026* | 🛩️ Added configurable flight data polling in seconds, with a 30-second default for more responsive radar updates. |
 | **v1.1.8** | *Dec 2026* | 💱 Fixed saving individual currency changes such as CNY. 🛰️ Prefer complete ISS telemetry and show clearly marked nominal altitude/speed estimates when only position data is available. |

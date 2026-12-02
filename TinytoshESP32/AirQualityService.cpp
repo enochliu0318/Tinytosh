@@ -2,10 +2,9 @@
 
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
-
+#include <WiFiClientSecure.h>
 
 bool AirQualityService::fetchAirQuality(const Config& config, AirQualityData &data) {
-  HTTPClient http;
   String typeParam = (config.aqi_type == "EU") ? "european_aqi" : "us_aqi";
 
   bool wantPm25 = aqiValueSelected(config, "pm25");
@@ -37,44 +36,64 @@ bool AirQualityService::fetchAirQuality(const Config& config, AirQualityData &da
 
   Serial.println("AirQualityService: Fetching air quality data from Open-Meteo -> " + url);
 
-  http.setReuse(false);
-  http.begin(url);
-  http.setConnectTimeout(5000);
-  http.setTimeout(5000);
-  int httpCode = http.GET();
+  for (int attempt = 1; attempt <= 2; attempt++) {
+    WiFiClientSecure client;
+    client.setInsecure();
+    client.setHandshakeTimeout(5);
 
-  if (httpCode == 200) {
-    String payload = http.getString();
-    DynamicJsonDocument doc(1024);
-    DeserializationError error = deserializeJson(doc, payload);
+    HTTPClient http;
+    http.setReuse(false);
+    if (!http.begin(client, url)) {
+      Serial.printf("AirQualityService: Failed to initialize HTTPS request (attempt %d).\n", attempt);
+    } else {
+      http.setConnectTimeout(5000);
+      http.setTimeout(8000);
+      int httpCode = http.GET();
 
-    if (!error) {
-      JsonObject current = doc["current"];
-      data.aqi = current[typeParam].as<int>();
-      data.pm25 = wantPm25 ? current["pm2_5"].as<float>() : NAN;
-      data.pm10 = wantPm10 ? current["pm10"].as<float>() : NAN;
-      data.no2 = wantNo2 ? current["nitrogen_dioxide"].as<float>() : NAN;
-      data.co = wantCo ? current["carbon_monoxide"].as<float>() : NAN;
-      data.co2 = wantCo2 ? current["carbon_dioxide"].as<float>() : NAN;
-      data.so2 = wantSo2 ? current["sulphur_dioxide"].as<float>() : NAN;
-      data.o3 = wantO3 ? current["ozone"].as<float>() : NAN;
-      data.dust = wantDust ? current["dust"].as<float>() : NAN;
-      data.uv = wantUv ? current["uv_index"].as<float>() : NAN;
-      data.ch4 = wantCh4 ? current["methane"].as<float>() : NAN;
-      data.status = getAQIDescription(data.aqi, config.aqi_type == "EU");
+      if (httpCode == HTTP_CODE_OK) {
+        String payload = http.getString();
+        DynamicJsonDocument doc(1024);
+        DeserializationError error = deserializeJson(doc, payload);
 
-      Serial.printf("AirQualityService: Success! %s AQI: %d (%s)\n", config.aqi_type.c_str(), data.aqi, data.status.c_str());
+        if (!error && !doc["current"][typeParam].isNull()) {
+          JsonObject current = doc["current"];
+          data.aqi = current[typeParam].as<int>();
+          data.pm25 = wantPm25 ? current["pm2_5"].as<float>() : NAN;
+          data.pm10 = wantPm10 ? current["pm10"].as<float>() : NAN;
+          data.no2 = wantNo2 ? current["nitrogen_dioxide"].as<float>() : NAN;
+          data.co = wantCo ? current["carbon_monoxide"].as<float>() : NAN;
+          data.co2 = wantCo2 ? current["carbon_dioxide"].as<float>() : NAN;
+          data.so2 = wantSo2 ? current["sulphur_dioxide"].as<float>() : NAN;
+          data.o3 = wantO3 ? current["ozone"].as<float>() : NAN;
+          data.dust = wantDust ? current["dust"].as<float>() : NAN;
+          data.uv = wantUv ? current["uv_index"].as<float>() : NAN;
+          data.ch4 = wantCh4 ? current["methane"].as<float>() : NAN;
+          data.status = getAQIDescription(data.aqi, config.aqi_type == "EU");
+
+          Serial.printf("AirQualityService: Success! %s AQI: %d (%s)\n", config.aqi_type.c_str(), data.aqi, data.status.c_str());
+
+          http.end();
+          return true;
+        }
+
+        if (error) {
+          Serial.printf("AirQualityService: JSON parsing failed: %s\n", error.c_str());
+        } else {
+          Serial.println("AirQualityService: Response did not contain the requested AQI value.");
+        }
+      } else {
+        Serial.printf("AirQualityService: API failed on attempt %d, HTTP Code: %d\n", attempt, httpCode);
+      }
 
       http.end();
-      return true;
-    } else {
-      Serial.printf("AirQualityService: JSON parsing failed: %s\n", error.c_str());
     }
-  } else {
-    Serial.printf("AirQualityService: API failed, HTTP Code: %d\n", httpCode);
+
+    if (attempt < 2) {
+      Serial.println("AirQualityService: Retrying once.");
+      delay(250);
+    }
   }
 
-  http.end();
   return false;
 }
 

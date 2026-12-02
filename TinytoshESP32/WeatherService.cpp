@@ -199,7 +199,7 @@ bool WeatherService::fetchMetNo(const Config& config, WeatherData& data, const S
   JsonObject nextTwelveHoursFilter = dataFilter.createNestedObject("next_12_hours");
   nextTwelveHoursFilter.createNestedObject("summary")["symbol_code"] = true;
 
-  DynamicJsonDocument doc(2048);
+  DynamicJsonDocument doc(32768);
   DeserializationError error = deserializeJson(
       doc, http.getStream(), DeserializationOption::Filter(filter));
   http.end();
