@@ -5,7 +5,7 @@
 #include <WiFiManager.h>
 #include "structs.h"
 
-typedef void (*ConfigSaveCallback)();
+typedef void (*ConfigSaveCallback)(bool flightOnlyUpdate);
 
 class WebServerService {
 public:

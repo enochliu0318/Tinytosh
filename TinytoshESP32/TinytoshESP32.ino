@@ -35,7 +35,7 @@ const char* PREF_NAMESPACE = "tinytosh_config";
 AppState appState;
 
 // Forward declarations of callbacks
-void updateAllDataCallback();
+void updateAllDataCallback(bool flightOnlyUpdate);
 void handleSingleClick();
 void handleDoubleClick();
 void handleLongPress();
@@ -129,9 +129,13 @@ void updateAllData() {
 }
 
 // Global function wrapper for the class method
-void updateAllDataCallback() {
+void updateAllDataCallback(bool flightOnlyUpdate) {
   configManager.saveConfig(appState.config);
-  updateAllData();
+  if (flightOnlyUpdate) {
+    dataSyncService.requestFlightSync();
+  } else {
+    updateAllData();
+  }
 }
 
 void setup() {

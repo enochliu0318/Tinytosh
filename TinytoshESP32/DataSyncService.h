@@ -11,6 +11,7 @@ public:
     void markFetched(ScreenType screen);
     void runFullSync(AppState& state);
     void requestFullSync();
+    void requestFlightSync();
     void maybeStartBackgroundSync(AppState& state, bool nightModeLatched);
 
 private:
@@ -21,7 +22,9 @@ private:
 
     volatile bool isBackgroundSyncRunning = false;
     volatile bool forceFullSyncRequested = false;
+    volatile bool forceFlightSyncRequested = false;
     volatile bool activeFullSync = false;
+    volatile bool activeFlightSync = false;
     TaskHandle_t backgroundSyncTaskHandle = NULL;
     AppState* activeState = nullptr;
     bool activeNightModeLatched = false;

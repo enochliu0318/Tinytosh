@@ -22,6 +22,7 @@ private:
     static constexpr float KM_PER_DEGREE = 111.32;
     static constexpr float KM_PER_NAUTICAL_MILE = 1.852;
     static constexpr int HTTP_TIMEOUT_MS = 10000;
+    static constexpr int OPTIONAL_DATA_TIMEOUT_MS = 3000;
 
     bool fetchNearbyAircraft(const Config& config, FlightAircraft* out, int maxOut, int& outCount, int& outTotalCount, bool radarViewOnly = false);
     void fetchRoutes(FlightAircraft* aircraft, int count, String* outOriginCity, String* outDestCity);

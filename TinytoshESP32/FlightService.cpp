@@ -20,12 +20,37 @@ bool FlightService::fetchFlights(const Config& config, FlightData& data) {
 
         String originCity, destCity;
         FlightAircraft closest = nearest[0];
-        fetchRoutes(&closest, 1, &originCity, &destCity);
+        bool sameAircraft = data.closest.callsign.length() > 0 &&
+            (closest.icao24.length() > 0
+                ? data.closest.icao24 == closest.icao24
+                : data.closest.callsign == closest.callsign);
+        String manufacturer;
+        String type;
+        if (sameAircraft) {
+            closest.origin_code = data.closest.origin_code;
+            closest.destination_code = data.closest.destination_code;
+            closest.origin_country = data.closest.origin_country;
+            closest.destination_country = data.closest.destination_country;
+            closest.airline_code = data.closest.airline_code;
+            closest.has_route = data.closest.has_route;
+            originCity = data.origin_city;
+            destCity = data.destination_city;
+            manufacturer = data.aircraft_manufacturer;
+            type = data.aircraft_type;
+        } else {
+            data.origin_city = "";
+            data.destination_city = "";
+            data.aircraft_manufacturer = "";
+            data.aircraft_type = "";
+        }
 
-        bool isNewAircraft = (data.closest.icao24 != closest.icao24);
-        String manufacturer = isNewAircraft ? "" : data.aircraft_manufacturer;
-        String type = isNewAircraft ? "" : data.aircraft_type;
-        fetchAircraftDetails(closest.icao24, manufacturer, type);
+        data.closest = closest;
+        data.aircraft_count = totalCount;
+
+        if (!sameAircraft) {
+            fetchRoutes(&closest, 1, &originCity, &destCity);
+            fetchAircraftDetails(closest.icao24, manufacturer, type);
+        }
 
         data.closest = closest;
         data.aircraft_count = totalCount;
@@ -196,8 +221,8 @@ void FlightService::fetchRoutes(FlightAircraft* aircraft, int count, String* out
     http.addHeader("Content-Type", HEADER_JSON);
     http.addHeader("Accept", HEADER_JSON);
     http.addHeader("Referer", HEADER_REFERER);
-    http.setConnectTimeout(HTTP_TIMEOUT_MS);
-    http.setTimeout(HTTP_TIMEOUT_MS);
+    http.setConnectTimeout(OPTIONAL_DATA_TIMEOUT_MS);
+    http.setTimeout(OPTIONAL_DATA_TIMEOUT_MS);
     int httpCode = http.POST(payload);
 
     if (httpCode != HTTP_CODE_OK) {
@@ -276,8 +301,8 @@ void FlightService::fetchAircraftDetails(const String& icao24, String& outManufa
     HTTPClient http;
     http.setReuse(false);
     http.begin(url);
-    http.setConnectTimeout(HTTP_TIMEOUT_MS);
-    http.setTimeout(HTTP_TIMEOUT_MS);
+    http.setConnectTimeout(OPTIONAL_DATA_TIMEOUT_MS);
+    http.setTimeout(OPTIONAL_DATA_TIMEOUT_MS);
     int httpCode = http.GET();
 
     if (httpCode == HTTP_CODE_NOT_FOUND) {

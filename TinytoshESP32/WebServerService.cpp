@@ -1494,7 +1494,7 @@ void WebServerService::handleSave() {
   }
   
   if (JsonSerializer::parseConfig(body.c_str(), *state)) {
-    if (saveCallback) saveCallback();
+    if (saveCallback) saveCallback(requestDoc.containsKey("flight") && requestDoc.size() == 2);
     server.send(HTTP_OK, "text/plain", "Saved");
   } else {
     server.send(HTTP_BAD_REQUEST, "text/plain", "Invalid JSON");

@@ -105,6 +105,14 @@ void DataSyncService::markFetched(ScreenType screen) {
 
 void DataSyncService::requestFullSync() {
     forceFullSyncRequested = true;
+    forceFlightSyncRequested = false;
+    lastFailedAttempt = 0;
+}
+
+void DataSyncService::requestFlightSync() {
+    if (!activeFullSync && !forceFullSyncRequested && !activeFlightSync) {
+        forceFlightSyncRequested = true;
+    }
     lastFailedAttempt = 0;
 }
 
@@ -224,6 +232,7 @@ void DataSyncService::runFullSync(AppState& state) {
 
 void DataSyncService::maybeStartBackgroundSync(AppState& state, bool nightModeLatched) {
     bool anyScreenDue = forceFullSyncRequested
+        || forceFlightSyncRequested
         || isGlobalSyncDue(state.config, nightModeLatched)
         || isDue(SCREEN_WEATHER, state.config, nightModeLatched)
         || isDue(SCREEN_AIR_QUALITY, state.config, nightModeLatched)
@@ -242,12 +251,14 @@ void DataSyncService::maybeStartBackgroundSync(AppState& state, bool nightModeLa
         activeState = &state;
         activeNightModeLatched = nightModeLatched;
         activeFullSync = forceFullSyncRequested;
+        activeFlightSync = forceFlightSyncRequested && !activeFullSync && state.config.show_flight;
         forceFullSyncRequested = false;
+        forceFlightSyncRequested = false;
         state.data_sync_in_progress = true;
 
         Serial.println(activeFullSync
             ? "Spawning background full data refresh..."
-            : "Spawning background data update task...");
+            : (activeFlightSync ? "Spawning background flight refresh..." : "Spawning background data update task..."));
         BaseType_t result = xTaskCreate(
             backgroundSyncTaskTrampoline,
             "BgUpdateTask",
@@ -262,7 +273,9 @@ void DataSyncService::maybeStartBackgroundSync(AppState& state, bool nightModeLa
             isBackgroundSyncRunning = false;
             backgroundSyncTaskHandle = NULL;
             if (activeFullSync) forceFullSyncRequested = true;
+            if (activeFlightSync) forceFlightSyncRequested = true;
             activeFullSync = false;
+            activeFlightSync = false;
             lastFailedAttempt = millis();
         }
     }
@@ -280,10 +293,12 @@ void DataSyncService::runBackgroundSyncBody() {
         Serial.println("Background Task: WiFi offline. Will retry shortly.");
         lastFailedAttempt = millis();
         if (activeFullSync) forceFullSyncRequested = true;
+        if (activeFlightSync) forceFlightSyncRequested = true;
         if (activeState) activeState->data_sync_in_progress = false;
         isBackgroundSyncRunning = false;
         backgroundSyncTaskHandle = NULL;
         activeFullSync = false;
+        activeFlightSync = false;
         vTaskDelete(NULL);
         return;
     }
@@ -292,6 +307,7 @@ void DataSyncService::runBackgroundSyncBody() {
     Config& config = state.config;
     bool nightModeLatched = activeNightModeLatched;
     const bool fullSync = activeFullSync;
+    const bool flightOnlySync = activeFlightSync;
 
     if (fullSync) {
         if (config.auto_detect && timeService.fetchLocationData(config)) {
@@ -306,42 +322,42 @@ void DataSyncService::runBackgroundSyncBody() {
     int current_yday = timeinfo.tm_yday;
 
     // Daily/yearly screens are always re-checked here; they no-op internally unless the day/year rolled over.
-    if (config.show_daylight && (fullSync || state.daylight.last_fetch_yday != current_yday)) daylightService.fetchDaylight(config, state.daylight);
-    if (config.show_moon && (fullSync || state.moon.last_fetch_yday != current_yday)) moonService.fetchMoon(config, state.moon);
-    if (config.show_population && (fullSync || state.population.last_fetch_yday != current_yday)) populationService.fetchPopulation(config, state.population);
-    if (config.show_calendar && config.calendar_show_holidays && (fullSync || state.calendar.last_fetch_year != current_year)) calendarService.fetchHolidays(config.country_code, state.calendar);
+    if (!flightOnlySync && config.show_daylight && (fullSync || state.daylight.last_fetch_yday != current_yday)) daylightService.fetchDaylight(config, state.daylight);
+    if (!flightOnlySync && config.show_moon && (fullSync || state.moon.last_fetch_yday != current_yday)) moonService.fetchMoon(config, state.moon);
+    if (!flightOnlySync && config.show_population && (fullSync || state.population.last_fetch_yday != current_yday)) populationService.fetchPopulation(config, state.population);
+    if (!flightOnlySync && config.show_calendar && config.calendar_show_holidays && (fullSync || state.calendar.last_fetch_year != current_year)) calendarService.fetchHolidays(config.country_code, state.calendar);
 
     // Custom-sync-eligible screens each check their own due status here.
-    if (fullSync || isDue(SCREEN_WEATHER, config, nightModeLatched)) {
+    if (!flightOnlySync && (fullSync || isDue(SCREEN_WEATHER, config, nightModeLatched))) {
         weatherService.fetchWeather(config, state.weather, TimeService::getCurrentTime(config.time_format));
         markFetched(SCREEN_WEATHER);
     }
-    if (fullSync || isDue(SCREEN_AIR_QUALITY, config, nightModeLatched)) {
+    if (!flightOnlySync && (fullSync || isDue(SCREEN_AIR_QUALITY, config, nightModeLatched))) {
         airQualityService.fetchAirQuality(config, state.aqi);
         markFetched(SCREEN_AIR_QUALITY);
     }
-    if (fullSync || isDue(SCREEN_ISS, config, nightModeLatched)) {
+    if (!flightOnlySync && (fullSync || isDue(SCREEN_ISS, config, nightModeLatched))) {
         issService.fetchIss(config, state.iss, fullSync);
         markFetched(SCREEN_ISS);
     }
-    if (fullSync || isDue(SCREEN_FLIGHT, config, nightModeLatched)) {
+    if (fullSync || flightOnlySync || isDue(SCREEN_FLIGHT, config, nightModeLatched)) {
         flightService.fetchFlights(config, state.flight);
         markFetched(SCREEN_FLIGHT);
     }
-    if (fullSync || isDue(SCREEN_STOCK, config, nightModeLatched)) {
+    if (!flightOnlySync && (fullSync || isDue(SCREEN_STOCK, config, nightModeLatched))) {
         for (int i = 0; i < config.stock_count; i++) stockService.fetchStock(config.stock_symbols[i], state.stocks[i]);
         markFetched(SCREEN_STOCK);
     }
-    if (fullSync || isDue(SCREEN_CRYPTO, config, nightModeLatched)) {
+    if (!flightOnlySync && (fullSync || isDue(SCREEN_CRYPTO, config, nightModeLatched))) {
         for (int i = 0; i < config.crypto_count; i++) cryptoService.fetchPrice(config.crypto_ids[i], state.cryptos[i]);
         markFetched(SCREEN_CRYPTO);
     }
-    if (fullSync || isDue(SCREEN_CURRENCY, config, nightModeLatched)) {
+    if (!flightOnlySync && (fullSync || isDue(SCREEN_CURRENCY, config, nightModeLatched))) {
         for (int i = 0; i < config.currency_count; i++) currencyService.fetchRate(config.currency_bases[i], config.currency_targets[i], state.currencies[i]);
         markFetched(SCREEN_CURRENCY);
     }
 
-    if (fullSync || isGlobalSyncDue(config, nightModeLatched)) markGlobalSynced();
+    if (fullSync || (!flightOnlySync && isGlobalSyncDue(config, nightModeLatched))) markGlobalSynced();
     if (fullSync) configManager.saveConfig(config);
     lastFailedAttempt = 0;
 
@@ -350,5 +366,6 @@ void DataSyncService::runBackgroundSyncBody() {
     isBackgroundSyncRunning = false;
     backgroundSyncTaskHandle = NULL;
     activeFullSync = false;
+    activeFlightSync = false;
     vTaskDelete(NULL);
 }
