@@ -168,6 +168,8 @@ String JsonSerializer::buildAppStateJson(const AppState& state) {
     general["time"] = TimeService::getCurrentTimeShort(state.config.time_format);
     general["date"] = TimeService::getFullDate();
     general["syncing"] = state.data_sync_in_progress;
+    general["sync_completed"] = state.sync_completed;
+    general["sync_total"] = state.sync_total;
 
     JsonObject calendar = status.createNestedObject("calendar");
     calendar["count"] = state.calendar.count;

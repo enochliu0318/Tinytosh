@@ -95,6 +95,9 @@ void DisplayService::showOLEDStatus(std::initializer_list<String> lines, bool cl
 void DisplayService::drawTimeScreen(const Config& config, String timeStr, String dateStr) {
     display.clearDisplay();
 
+    const String period = config.time_format == "12"
+        ? TimeService::getCurrentTimePeriod()
+        : "";
     display.setTextColor(SSD1306_WHITE);
     display.setTextWrap(false);
     display.setTextSize(1);
@@ -106,27 +109,50 @@ void DisplayService::drawTimeScreen(const Config& config, String timeStr, String
     if (config.date_display) {
         display.setTextSize(3);
         display.getTextBounds(timeStr, 0, 0, &x1, &y1, &w, &h);
-        display.setCursor((128 - w) / 2, 10);
+        const int timeX = (128 - w) / 2;
+        display.setCursor(timeX, 10);
         display.print(timeStr);
+        if (!period.isEmpty()) {
+            display.setTextSize(1);
+            display.setCursor(timeX + w + 2, 10 + h - 7);
+            display.print(period);
+        }
 
         display.setTextSize(1);
         display.getTextBounds(dateStr, 0, 0, &x1, &y1, &w, &h);
         display.setCursor((128 - w) / 2, 48);
         display.print(dateStr);
     } else {
-        display.setTextSize(4);
+        display.setTextSize(period.isEmpty() ? 4 : 3);
         display.getTextBounds(timeStr, 0, 0, &x1, &y1, &w, &h);
 
-        int xPos = (128 - w) / 2;
+        const int periodWidth = period.isEmpty() ? 0 : 14;
+        int xPos = (128 - w - periodWidth) / 2;
         int yPos = (64 - h) / 2 - y1;
 
         display.setCursor(xPos, yPos);
         display.print(timeStr);
+        if (!period.isEmpty()) {
+            display.setTextSize(1);
+            display.setCursor(xPos + w + 2, yPos + h - 7);
+            display.print(period);
+        }
     }
 }
 
 void DisplayService::drawCalendarScreen(const Config& config, const CalendarData& calendar) {
     display.clearDisplay();
+
+    if (!TimeService::isTimeSynced()) {
+        display.setTextColor(SSD1306_WHITE);
+        display.setTextWrap(false);
+        display.setTextSize(1);
+        display.setCursor(42, 18);
+        display.print("Calendar");
+        display.setCursor(24, 38);
+        display.print("Waiting for time...");
+        return;
+    }
 
     time_t now = time(nullptr);
     struct tm timeinfo;
@@ -2360,6 +2386,57 @@ void DisplayService::drawScreen(int screenIndex, const AppState& state, int subI
 
 void DisplayService::drawCurrentScreen(const AppState& state) {
     drawScreen(currentScreen, state, currentSubScreen);
+    if (state.data_sync_in_progress) drawSyncIndicator(state);
+}
+
+void DisplayService::drawSyncIndicator(const AppState& state) {
+    const SyncStage stage = state.sync_stage;
+    const char* stageName = "data";
+    switch (stage) {
+        case SyncStage::Location: stageName = "location"; break;
+        case SyncStage::Time: stageName = "time"; break;
+        case SyncStage::Calendar: stageName = "calendar"; break;
+        case SyncStage::Daylight: stageName = "daylight"; break;
+        case SyncStage::Moon: stageName = "moon"; break;
+        case SyncStage::Population: stageName = "population"; break;
+        case SyncStage::Weather: stageName = "weather"; break;
+        case SyncStage::AirQuality: stageName = "AQI"; break;
+        case SyncStage::Iss: stageName = "ISS"; break;
+        case SyncStage::Flights: stageName = "flights"; break;
+        case SyncStage::Stocks: stageName = "stocks"; break;
+        case SyncStage::Crypto: stageName = "crypto"; break;
+        case SyncStage::Currency: stageName = "currency"; break;
+        default: break;
+    }
+
+    static const char* spinnerFrames[] = {"|", "/", "-", "\\"};
+    const uint8_t spinnerIndex = (millis() / 180) % 4;
+    const uint8_t total = state.sync_total;
+    const uint8_t completed = state.sync_completed;
+    const uint8_t displayedStep = total > 0 && completed < total
+        ? completed + 1
+        : total;
+
+    display.fillRect(0, 55, display.width(), 9, SSD1306_BLACK);
+    display.setFont();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 55);
+    display.print(spinnerFrames[spinnerIndex]);
+    display.setCursor(8, 55);
+    display.print("Loading ");
+    display.print(stageName);
+    if (total > 0) {
+        display.print(" ");
+        display.print(static_cast<unsigned int>(displayedStep));
+        display.print("/");
+        display.print(static_cast<unsigned int>(total));
+    }
+
+    if (total > 0) {
+        const int progressWidth = (display.width() * completed) / total;
+        if (progressWidth > 0) display.drawFastHLine(0, 63, progressWidth, SSD1306_WHITE);
+    }
 }
 
 int DisplayService::getFirstEnabledScreen(const AppState& state) {
@@ -2492,6 +2569,7 @@ void DisplayService::animateTransition(int prevScreen, int prevSub, int nextScre
     if (state.data_sync_in_progress) {
         display.clearDisplay();
         drawScreen(nextScreen, state, nextSub);
+        drawSyncIndicator(state);
         display.display();
         return;
     }

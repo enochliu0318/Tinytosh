@@ -69,25 +69,23 @@ String TimeService::lookupPosixTimezone(const String& ianaTimezone) {
   return "GMT0";
 }
 
-void TimeService::syncNTP(const String& ianaTimezone) {
+bool TimeService::syncNTP(const String& ianaTimezone) {
   String posixTimezone = lookupPosixTimezone(ianaTimezone);
   
   Serial.printf("TimeService: Configuring NTP with POSIX rule: %s\n", posixTimezone.c_str()); 
   configTime(gmtOffset_sec, daylightOffset_sec, NTP_SERVER);
-  
-  setenv("TZ", posixTimezone.c_str(), 1); 
-  tzset(); 
+  configureTimezone(ianaTimezone);
   
   Serial.println("TimeService: Waiting for NTP time sync..."); 
   time_t now = 0;
   int retryCount = 0;
-  while (now < 1672531200L && retryCount < 20) { 
+  while (now < 1672531200L && retryCount < 20) {
     delay(500);
     now = time(nullptr);
     retryCount++;
   }
 
-  if (now > 1672531200L) { 
+  if (isTimeSynced()) {
     struct tm timeinfo;
     localtime_r(&now, &timeinfo);
     
@@ -95,12 +93,26 @@ void TimeService::syncNTP(const String& ianaTimezone) {
     strftime(timeStr, sizeof(timeStr), "%a %b %d %H:%M:%S %Y", &timeinfo);
     
     Serial.printf("TimeService: Success! Time synced: %s\n", timeStr);
+    return true;
   } else {
     Serial.println("TimeService: NTP time sync failed or timed out.");
+    return false;
   }
 }
 
+void TimeService::configureTimezone(const String& ianaTimezone) {
+    String posixTimezone = lookupPosixTimezone(ianaTimezone);
+    setenv("TZ", posixTimezone.c_str(), 1);
+    tzset();
+}
+
+bool TimeService::isTimeSynced() {
+    return time(nullptr) >= 1672531200L;
+}
+
 String TimeService::getCurrentTimeShort(String format) {
+    if (!isTimeSynced()) return "--:--";
+
     time_t now = time(nullptr);
     struct tm timeinfo;
     localtime_r(&now, &timeinfo);
@@ -114,7 +126,18 @@ String TimeService::getCurrentTimeShort(String format) {
     return String(time_str);
 }
 
+String TimeService::getCurrentTimePeriod() {
+    if (!isTimeSynced()) return "";
+
+    time_t now = time(nullptr);
+    struct tm timeinfo;
+    localtime_r(&now, &timeinfo);
+    return timeinfo.tm_hour >= 12 ? "PM" : "AM";
+}
+
 String TimeService::getCurrentTime(String format) {
+    if (!isTimeSynced()) return "--:--";
+
     time_t now = time(nullptr);
     struct tm timeinfo;
     localtime_r(&now, &timeinfo);
@@ -129,8 +152,10 @@ String TimeService::getCurrentTime(String format) {
 }
 
 String TimeService::getFullDate() {
+  if (!isTimeSynced()) return "Syncing time...";
+
   struct tm timeinfo;
-  if (!getLocalTime(&timeinfo)) return "No Date";
+  if (!getLocalTime(&timeinfo)) return "Syncing time...";
   
   char buffer[32];
   strftime(buffer, sizeof(buffer), "%A, %b %d", &timeinfo);

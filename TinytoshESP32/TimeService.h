@@ -8,9 +8,12 @@
 class TimeService {
 public:
     TimeService();
-    void syncNTP(const String& ianaTimezone);
+    bool syncNTP(const String& ianaTimezone);
     bool fetchLocationData(Config& config);
+    static bool isTimeSynced();
+    static void configureTimezone(const String& ianaTimezone);
     static String getCurrentTimeShort(String format);
+    static String getCurrentTimePeriod();
     static String getCurrentTime(String format);
     static String getFullDate();
     static String formatMinsFromMidnight(int mins, String format, bool show_ampm = true);

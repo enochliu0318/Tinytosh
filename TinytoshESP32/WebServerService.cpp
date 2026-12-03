@@ -1333,7 +1333,8 @@ void WebServerService::handleRoot() {
   add("    Object.keys(weatherFieldMap).forEach(k => { const raw = st.weather[weatherFieldMap[k]]; if (raw !== undefined && raw !== 'nan') set('value-'+k, raw + weatherUnitMap[k]); });");
   add("    set('weather-upd', 'Last Update: ' + st.weather.update_time + (st.weather.source ? ' · ' + st.weather.source : '') + (st.weather.error ? ' · stale data: ' + st.weather.error : ''));");
   add("  } else {");
-  add("    set('weather-no-data', '☁️ ' + (st.weather && st.weather.error ? 'Weather unavailable: ' + st.weather.error : 'Weather data will be available after sync'));");
+  add("    const syncText = st.general && st.general.syncing ? ' · Loading data ' + (st.general.sync_total ? Math.min(st.general.sync_completed + 1, st.general.sync_total) + '/' + st.general.sync_total : '') : '';");
+  add("    set('weather-no-data', '☁️ ' + (st.weather && st.weather.error ? 'Weather unavailable: ' + st.weather.error : 'Weather data will be available after sync') + syncText);");
   add("    hide('weather-no-data', false); hide('weather-grid', true);");
   add("  }");
 

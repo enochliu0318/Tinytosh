@@ -230,6 +230,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 | Version | Date | Key Changes |
 | :--- | :--- | :--- |
+| **v1.2.4** | *Dec 2026* | ⏳ Added animated sync-stage progress, retried failed NTP syncs, applied the configured timezone at boot, clarified 12-hour time, and prioritized touch polling. |
 | **v1.2.3** | *Dec 2026* | 🌦️ Retry failed weather updates every minute and keep the last successful reading visible while providers are unavailable. |
 | **v1.2.2** | *Dec 2026* | 🖥️ Skip screen transition animations during data sync so page changes respond faster. |
 | **v1.2.1** | *Dec 2026* | 🌦️ Improved weather fallback parsing and retried transient air-quality connection failures. |

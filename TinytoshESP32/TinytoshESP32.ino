@@ -143,6 +143,7 @@ void setup() {
   delay(100);
 
   configManager.loadConfig(appState.config);
+  TimeService::configureTimezone(appState.config.timezone);
   hardwareService.begin(appState.config);
 
   displayService.begin(appState.config.sda_pin, appState.config.scl_pin);
@@ -198,9 +199,9 @@ void setup() {
 }
 
 void loop() {
+  hardwareService.tick();
   webServerService.handleClient();
   bambuService.loop();
-  hardwareService.tick();
 
   if (pcMonitorService.handleSerial(appState, !appState.data_sync_in_progress)) {
     Serial.println("Config updated via USB! Saving and applying...");
@@ -252,7 +253,9 @@ void loop() {
       Serial.println("💡 Night Mode: Display turned back ON.");
     }
 
-    unsigned long refreshInterval = nightModeService.getRefreshIntervalMs(activeAction);
+    unsigned long refreshInterval = appState.data_sync_in_progress
+        ? 180UL
+        : nightModeService.getRefreshIntervalMs(activeAction);
 
     if (nightModeService.isRedrawDue(refreshInterval)) {
       if (nightModeService.isLatched()) {

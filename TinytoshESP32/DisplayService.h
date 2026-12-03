@@ -54,6 +54,7 @@ private:
     static const int CONTRAST_MAX = 255;
 
     int getFirstEnabledScreen(const AppState& state);
+    void drawSyncIndicator(const AppState& state);
 
     int getNextAnimationEffect(uint16_t mask);
     void animateHorizontal(int prev, int pSub, int next, int nSub, const AppState& state);

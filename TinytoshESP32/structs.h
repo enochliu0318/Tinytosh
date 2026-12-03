@@ -68,6 +68,25 @@ enum AnimType {
   ANIM_RANDOM
 };
 
+enum class SyncStage : uint8_t {
+  Idle,
+  Starting,
+  Location,
+  Time,
+  Calendar,
+  Daylight,
+  Moon,
+  Population,
+  Weather,
+  AirQuality,
+  Iss,
+  Flights,
+  Stocks,
+  Crypto,
+  Currency,
+  Ready
+};
+
 struct Holiday {
   String date;
   String name;
@@ -598,6 +617,9 @@ inline constexpr CurrencyOption allCurrencies[] = {
 
 struct AppState {
   volatile bool data_sync_in_progress = false;
+  volatile SyncStage sync_stage = SyncStage::Idle;
+  volatile uint8_t sync_completed = 0;
+  volatile uint8_t sync_total = 0;
   Config config;
   CalendarData calendar;
   WeatherData weather;
